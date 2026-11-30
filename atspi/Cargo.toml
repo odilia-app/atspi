@@ -3,7 +3,6 @@ authors.workspace      = true
 categories             = ["accessibility", "api-bindings"]
 description            = "Pure-Rust, zbus-based AT-SPI2 protocol implementation."
 edition                = "2021"
-homepage               = "https://github.com/odilia-app/atspi"
 include                = ["LICENSE-*", "README.md", "src/**/*"]
 keywords               = ["a11y", "accessibility", "linux", "screen-reader", "tts"]
 license                = "Apache-2.0 OR MIT"

@@ -134,7 +134,7 @@ pub trait Application {
 	/// member: `GetLocale`, type: method
 	///
 	/// [`locale`]: crate::accessible::AccessibleProxy#method.locale
-	#[deprecated(note = "`AccessibleProxy::locale` is available.")]
+	#[deprecated(note = "`AccessibleProxy::locale` is avariable.", since = "0.31.0")]
 	fn get_locale(&self, lctype: u32) -> zbus::Result<String>;
 
 	/// retrieves AT-SPI2 version.
@@ -147,7 +147,7 @@ pub trait Application {
 	/// using versioned interface names instead.
 	///
 	/// member: `AtspiVersion`, type: property
-	#[deprecated(note = "No longer in use.")]
+	#[deprecated(note = "No longer in use.", since = "0.31.0")]
 	#[zbus(property)]
 	fn atspi_version(&self) -> zbus::Result<String>;
 
@@ -179,7 +179,10 @@ pub trait Application {
 	///
 	/// [`embed`]: crate::socket::SocketProxy#method.embed
 	/// [`org.a11y.atspi.Socket`]: crate::socket::SocketProxy
-	#[deprecated(note = "No longer in use: unique names are assigned by the bus.")]
+	#[deprecated(
+		note = "No longer in use: unique names are assigned by the bus.",
+		since = "0.31.0"
+	)]
 	#[zbus(property)]
 	fn id(&self) -> zbus::Result<i32>;
 
@@ -197,7 +200,10 @@ pub trait Application {
 	/// member: `Id`, type: property
 	///
 	/// [`id`]: crate::application::ApplicationProxy#method.id
-	#[deprecated(note = "No longer in use: unique names are assigned by the bus.")]
+	#[deprecated(
+		note = "No longer in use: unique names are assigned by the bus.",
+		since = "0.31.0"
+	)]
 	#[zbus(property)]
 	fn set_id(&self, value: i32) -> zbus::Result<()>;
 
