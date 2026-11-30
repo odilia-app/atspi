@@ -157,6 +157,7 @@ impl Peer {
 	}
 
 	/// Returns the p2p [`Connection`][zbus::Connection] of the peer.
+	#[must_use]
 	pub fn connection(&self) -> &zbus::Connection {
 		&self.p2p_connection
 	}

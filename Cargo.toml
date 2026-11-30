@@ -11,7 +11,6 @@ authors = [
   "Michael Connor Buchan <mikey@blindcomputing.org>",
   "Tait Hoyem <tait@tait.tech>",
 ]
-description = "AT-SPI2 protocol implementation in Rust"
 rust-version = "1.87.0"
 
 [workspace.dependencies]
