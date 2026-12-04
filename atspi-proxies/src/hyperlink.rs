@@ -146,7 +146,7 @@ pub trait Hyperlink {
 
 	/// `NAnchors` property
 	#[zbus(property, name = "NAnchors")]
-	fn n_anchors(&self) -> zbus::Result<i16>;
+	fn n_anchors(&self) -> zbus::Result<i32>;
 
 	/// `StartIndex` property
 	#[zbus(property)]
