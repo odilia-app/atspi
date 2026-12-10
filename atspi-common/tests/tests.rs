@@ -26,7 +26,7 @@ async fn test_recv_remove_accessible() {
 
 		zbus::Message::signal(path, iface, member)
 			.expect("Could not create signal")
-			.sender(&unique_bus_name.clone())
+			.sender(unique_bus_name.clone())
 			.expect("Could not set sender")
 			.build(&remove_body)
 			.unwrap()
@@ -84,7 +84,7 @@ async fn test_recv_add_accessible() {
 
 		zbus::Message::signal(path, iface, member)
 			.expect("could not create signal")
-			.sender(&unique_bus_name.clone())
+			.sender(unique_bus_name.clone())
 			.expect("could not set sender")
 			.build(&add_body)
 			.unwrap()
@@ -146,7 +146,7 @@ async fn test_recv_add_accessible_unmarshalled_body() {
 
 		Message::signal(path, iface, member)
 			.expect("Could not create Builder for signal")
-			.sender(&unique_bus_name.clone())
+			.sender(unique_bus_name.clone())
 			.expect("Could not set sender")
 			.build(&(add_body)) // <--- Note the unmarshalled body
 			.unwrap()
