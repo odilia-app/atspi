@@ -42,32 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 	info!("CI(p2p): Launching child process \"{CHILD_NAME}\"");
 	let mut child_process = launch_child(CHILD_NAME, None, VERBOSITY);
 
-	// Poll the registry repeatedly to give the app ample time to register (up to 10 seconds)
-	info!("CI(p2p): Waiting for \"{CHILD_NAME}\" to register...");
-	let mut mapping = Vec::new();
-	for _ in 0..40 {
-		tokio::time::sleep(SLEEP_DURATION).await;
-		mapping = bus_names_to_human_readable(&a11y).await;
-		if mapping.iter().any(|(_bus_name, human_readable_name)| {
-			human_readable_name.to_lowercase().contains(CHILD_NAME)
-		}) {
-			break;
-		}
-	}
-
-	print_peers(peers.clone(), &mapping).await;
-
-	// Assert that the second app is part of the mapping
-	assert!(
-		mapping
-			.iter()
-			.any(|(_bus_name, human_readable_name)| human_readable_name
-				.to_lowercase()
-				.contains(CHILD_NAME)),
-		"App \"{CHILD_NAME}\" not registered as P2P application in Peers list."
-	);
-
-	info!("CI(p2p): ✅ Peer insertion assertion passed");
+	let registered = verify_peer_connection(&a11y).await;
 	tokio::time::sleep(SLEEP_DURATION).await;
 	info!("CI(p2p): Terminating \"{CHILD_NAME}\"");
 
@@ -75,34 +50,52 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 	child_process.kill().expect("Failed to kill child process");
 	child_process.wait().expect("Failed to wait on process");
 
+	let bus_name = registered?;
+	let mut mapping = Vec::new();
+
 	// Poll the registry repeatedly to give the app time to be removed (up to 10 seconds)
 	info!("CI(p2p): Waiting for \"{CHILD_NAME}\" to de-register...");
 	for _ in 0..40 {
 		tokio::time::sleep(SLEEP_DURATION).await;
 		mapping = bus_names_to_human_readable(&a11y).await;
-		if !mapping.iter().any(|(_bus_name, human_readable_name)| {
-			human_readable_name.to_lowercase().contains(CHILD_NAME)
-		}) {
+		if a11y.get_peer(&bus_name).is_none() && !mapping.iter().any(|(name, _)| *name == bus_name)
+		{
 			break;
 		}
 	}
 
 	print_peers(peers, &mapping).await;
 
-	// Assert that the app is no longer part of the mapping
-	assert!(
-		mapping
-			.iter()
-			.find(|(_bus_name, human_readable_name)| human_readable_name
-				.to_lowercase()
-				.contains(CHILD_NAME))
-			.is_none(),
-		"App \"{CHILD_NAME}\" not removed as P2P application from Peers list."
-	);
+	assert!(a11y.get_peer(&bus_name).is_none(), "gedit is still in the peer list");
+	assert!(!mapping.iter().any(|(name, _)| *name == bus_name), "gedit is still in the registry");
 
 	info!("CI(p2p): ✅ Peer removal assertion passed");
 	info!("CI(p2p): ✅ All assertions passed, exiting");
 	Ok(())
+}
+
+async fn verify_peer_connection(
+	a11y: &AccessibilityConnection,
+) -> Result<OwnedBusName, Box<dyn std::error::Error + Send + Sync>> {
+	info!("CI(p2p): Waiting for \"{CHILD_NAME}\" to register...");
+	for _ in 0..40 {
+		tokio::time::sleep(SLEEP_DURATION).await;
+		let mapping = bus_names_to_human_readable(a11y).await;
+		for (bus_name, name) in &mapping {
+			if !name.to_lowercase().contains(CHILD_NAME) {
+				continue;
+			}
+			let Some(peer) = a11y.get_peer(bus_name) else { continue };
+			print_peers(a11y.peers(), &mapping).await;
+			let root = peer.as_root_accessible_proxy().await?;
+			if root.name().await? != *name {
+				return Err("the peer and registry identify different apps".into());
+			}
+			info!("CI(p2p): Peer insertion and root name verified");
+			return Ok(bus_name.clone());
+		}
+	}
+	Err("gedit did not register as an AT-SPI peer".into())
 }
 
 async fn print_peers(peers: Arc<Mutex<Vec<Peer>>>, mapping: &[(OwnedBusName, String)]) {
