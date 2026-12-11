@@ -259,7 +259,7 @@ impl AccessibilityConnection {
 	/// This function may return an error if a [`zbus::Error`] is caused by all the various calls to [`zbus::fdo::DBusProxy`] and [`zbus::MatchRule::try_from`].
 	pub async fn remove_match_rule<T: DBusMatchRule>(&self) -> Result<(), AtspiError> {
 		let match_rule = MatchRule::try_from(<T as DBusMatchRule>::MATCH_RULE_STRING)?;
-		self.dbus_proxy.add_match_rule(match_rule).await?;
+		self.dbus_proxy.remove_match_rule(match_rule).await?;
 		Ok(())
 	}
 
@@ -469,4 +469,27 @@ pub async fn read_session_accessibility() -> AtspiResult<bool> {
 
 	// Read the `IsEnabled` property.
 	status_proxy.is_enabled().await.map_err(Into::into)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use atspi_common::events::object::StateChangedEvent;
+
+	#[test]
+	fn remove_match_rule_removes_the_rule() {
+		tokio_test::block_on(async {
+			let connection = AccessibilityConnection::new().await.unwrap();
+			connection.add_match_rule::<StateChangedEvent>().await.unwrap();
+			connection.remove_match_rule::<StateChangedEvent>().await.unwrap();
+
+			// The bus refuses to remove a rule that is no longer there.
+			let rule = MatchRule::try_from(StateChangedEvent::MATCH_RULE_STRING).unwrap();
+			let result = connection.dbus_proxy.remove_match_rule(rule).await;
+			assert!(
+				matches!(result, Err(zbus::fdo::Error::MatchRuleNotFound(_))),
+				"the match rule is still registered: {result:?}"
+			);
+		});
+	}
 }
