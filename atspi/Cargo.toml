@@ -80,7 +80,7 @@ half = "=2.4.0"
 fastrand       = "2.3"
 futures        = { version = "0.3", default-features = false, features = ["alloc"] }
 futures-lite   = { version = "2.6.0", default-features = false }
-tokio          = { version = "1.38.2", default-features = false, features = ["macros", "rt-multi-thread"] }
+tokio          = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tokio-stream   = "0.1.1"
 zbus.workspace = true
 smol-macros = "0.1.1"
