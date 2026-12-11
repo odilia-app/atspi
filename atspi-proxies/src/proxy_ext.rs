@@ -311,3 +311,6 @@ impl<'a> Proxies<'a> {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests;
