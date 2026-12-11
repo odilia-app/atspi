@@ -56,8 +56,8 @@
 //!
 //! // Or manually instantiate using the builder:
 //! let _hyperlink = HyperlinkProxy::builder(&conn)
-//!     .destination(link_ref.name().ok_or(atspi_common::AtspiError::MissingName)?.clone())?
-//!     .path(link_ref.path().clone())?
+//!     .destination(link_ref.name().ok_or(atspi_common::AtspiError::MissingName)?.clone())
+//!     .path(link_ref.path().clone())
 //!     .cache_properties(CacheProperties::No)
 //!     .build()
 //!     .await?;
@@ -106,8 +106,8 @@
 //! let object_path = "/org/a11y/atspi/accessible/root";
 //!
 //! let hyperlink = HyperlinkProxy::builder(&conn)
-//!     .destination(bus_name)?
-//!     .path(object_path)?
+//!     .destination(bus_name)
+//!     .path(object_path)
 //!     .cache_properties(CacheProperties::No)
 //!     .build()
 //!     .await?;

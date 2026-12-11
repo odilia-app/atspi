@@ -5,7 +5,7 @@ use serde::{
 	Deserialize, Serialize,
 };
 use std::{convert::Infallible, fmt, str::FromStr};
-use zvariant::{Signature, Type};
+use zbus::{Signature, Type};
 
 /// Used by various interfaces indicating every possible state
 /// of an accessibility object.
@@ -553,19 +553,19 @@ impl std::ops::BitAndAssign for StateSet {
 #[cfg(test)]
 mod tests {
 	use super::{State, StateSet};
-	use zvariant::serialized::{Context, Data};
-	use zvariant::{to_bytes, LE};
+	use zbus::wire::serialized::{Context, Data};
+	use zbus::wire::{to_bytes, LE};
 
 	#[test]
 	fn serialize_empty_state_set() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &StateSet::empty()).unwrap();
 		assert_eq!(encoded.bytes(), &[8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 	}
 
 	#[test]
 	fn deserialize_empty_state_set() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ctxt);
 		let (decoded, _) = data.deserialize::<StateSet>().unwrap();
 		assert_eq!(decoded, StateSet::empty());
@@ -573,14 +573,14 @@ mod tests {
 
 	#[test]
 	fn serialize_state_set_invalid() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &StateSet::new(State::Invalid)).unwrap();
 		assert_eq!(encoded.bytes(), &[8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
 	}
 
 	#[test]
 	fn deserialize_state_set_invalid() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[8, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], ctxt);
 		let (decoded, _) = data.deserialize::<StateSet>().unwrap();
 		assert_eq!(decoded, StateSet::new(State::Invalid));
@@ -588,14 +588,14 @@ mod tests {
 
 	#[test]
 	fn serialize_state_set_manages_descendants() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &StateSet::new(State::ManagesDescendants)).unwrap();
 		assert_eq!(encoded.bytes(), &[8, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0]);
 	}
 
 	#[test]
 	fn deserialize_state_set_manages_descendants() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[8, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0], ctxt);
 		let (decoded, _) = data.deserialize::<StateSet>().unwrap();
 		assert_eq!(decoded, StateSet::new(State::ManagesDescendants));
@@ -603,14 +603,14 @@ mod tests {
 
 	#[test]
 	fn serialize_state_set_indeterminate() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &StateSet::new(State::Indeterminate)).unwrap();
 		assert_eq!(encoded.bytes(), &[8, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
 	}
 
 	#[test]
 	fn deserialize_state_set_indeterminate() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[8, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], ctxt);
 		let (decoded, _) = data.deserialize::<StateSet>().unwrap();
 		assert_eq!(decoded, StateSet::new(State::Indeterminate));
@@ -618,14 +618,14 @@ mod tests {
 
 	#[test]
 	fn serialize_state_set_focusable_focused() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &StateSet::new(State::Focusable | State::Focused)).unwrap();
 		assert_eq!(encoded.bytes(), &[8, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0]);
 	}
 
 	#[test]
 	fn deserialize_state_set_focusable_focused() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[8, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0], ctxt);
 		let (decoded, _) = data.deserialize::<StateSet>().unwrap();
 		assert_eq!(decoded, StateSet::new(State::Focusable | State::Focused));
@@ -633,7 +633,7 @@ mod tests {
 
 	#[test]
 	fn cannot_deserialize_state_set_invalid_length() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ctxt);
 		let decode_result = data.deserialize::<StateSet>();
 		assert!(decode_result.is_err());
@@ -641,7 +641,7 @@ mod tests {
 
 	#[test]
 	fn cannot_deserialize_state_set_invalid_flag() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(&[8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32], ctxt);
 		let decode_result = data.deserialize::<StateSet>();
 		assert!(decode_result.is_err());
