@@ -1,17 +1,7 @@
 //! Extends the `AccessibilityConnection` with P2P capabilities.
 //!
-//! # Considerations on using executors and P2P
-//!
-//! Every connection has a zbus `Executor` instance, on which tasks can be launched. Internally, zbus uses this executor for all sorts of tasks: listening for D-Bus signals,
-//! keeping property caches up to date, handling timeout errors, etc.
-//!
-//! When zbus users use `tokio` (zbus feature "tokio" set), zbus will latch onto the tokio runtime.
-//! The `Executor` instance will be empty and all zbus tasks are run on the user's tokio runtime.
-//! However, when using any other executor (smol, glommio, etc.), each `Connection` will spin up a thread with an `async_executor::Executor`.
-//!
-//! Typically an application will have a single connection, but with P2P, your application will have a connection with each application that supports it.
-//! Consequently, on anything but tokio, applications will get an extra thread with an `async_executor` for each connection!
-//! (So picking smol won't necessarily make your application small in the context of P2P.)
+//! The peer listener runs on Tokio when a Tokio runtime is active and the
+//! feature is enabled. Otherwise it uses zruntime.
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
@@ -547,9 +537,6 @@ impl Peers {
 	///
 	/// This task listens for `NameOwnerChanged` signals and updates the list of peers accordingly.
 	///
-	/// # executor
-	/// The task is spawned on the executor of the `zbus::Connection`.
-	///
 	/// # Note
 	/// This function is called internally by `AccessibilityConnection::new()`.
 	#[allow(clippy::too_many_lines)]
@@ -558,89 +545,97 @@ impl Peers {
 		// This is necessary because the async task needs to own these values.
 		let peers = self.clone();
 		let conn = conn.clone();
-		let executor = conn.executor().clone();
 
-		executor.spawn(async move {
-    		let dbus_proxy = match DBusProxy::new(&conn).await {
-    			Ok(proxy) => proxy,
-    			#[allow(unused_variables)]
-    			Err(err) => { // `err` use depends on `tracing`, so allow(unused_variables)
-    				#[cfg(feature = "tracing")]
-    				tracing::error!("Failed to create DBusProxy for peer listener: {err}");
-    				return;
-    			}
-    		};
+		let listener = async move {
+			let dbus_proxy = match DBusProxy::new(&conn).await {
+				Ok(proxy) => proxy,
+				#[allow(unused_variables)]
+				Err(err) => {
+					// `err` use depends on `tracing`, so allow(unused_variables)
+					#[cfg(feature = "tracing")]
+					tracing::error!("Failed to create DBusProxy for peer listener: {err}");
+					return;
+				}
+			};
 
-			let Ok(mut name_owner_changed_stream) = dbus_proxy.receive_name_owner_changed().await.inspect_err(|#[allow(unused_variables)] err| {
-				#[cfg(feature = "tracing")]
-				debug!("Failed to receive `NameOwnerChanged` stream: {err}");
-			}) else {
+			let Ok(mut name_owner_changed_stream) = dbus_proxy
+				.receive_name_owner_changed()
+				.await
+				.inspect_err(|#[allow(unused_variables)] err| {
+					#[cfg(feature = "tracing")]
+					debug!("Failed to receive `NameOwnerChanged` stream: {err}");
+				})
+			else {
 				return;
 			};
 
 			while let Some(name_owner_event) = name_owner_changed_stream.next().await {
-					let Ok(args) = name_owner_event.args() else {
-						#[cfg(feature = "tracing")]
-						tracing::debug!("Received name owner changed event without args, skipping.");
-						continue;
-					};
-					let name = args.name().clone();
-					let new = args.new_owner().clone();
-					let old = args.old_owner().clone();
+				let Ok(args) = name_owner_event.args() else {
+					#[cfg(feature = "tracing")]
+					tracing::debug!("Received name owner changed event without args, skipping.");
+					continue;
+				};
+				let name = args.name().clone();
+				let new = args.new_owner().clone();
+				let old = args.old_owner().clone();
 
-					// `NameOwnerChanged` table (U = Unique, W = Well-Known):
-					// | Name | Old Owner | New Owner | Operation |
-					// |------|-----------|-----------|----------|
-					// |   U  |   None    |  Some(U)  |  Add     |
-					// |   U  |   Some(U) |    None   |  Remove  |
-					// |   W  |   None    |  Some(U)  |  Add     |
-					// |   W  |   Some(U) |    None   |  Remove  |
-					// |   W  |   Some(U) |  Some(U)  |  Replace |
+				// `NameOwnerChanged` table (U = Unique, W = Well-Known):
+				// | Name | Old Owner | New Owner | Operation |
+				// |------|-----------|-----------|----------|
+				// |   U  |   None    |  Some(U)  |  Add     |
+				// |   U  |   Some(U) |    None   |  Remove  |
+				// |   W  |   None    |  Some(U)  |  Add     |
+				// |   W  |   Some(U) |    None   |  Remove  |
+				// |   W  |   Some(U) |  Some(U)  |  Replace |
 
-					match name {
-						BusName::Unique(unique_name) => {
-							// `zvariant:Optional` has deref target `Option`.
-							match (&*old, &*new) {
-								// Application appeared on the bus.
-								(None, Some(new_owner)) => {
-									debug_assert_eq!(new_owner, &unique_name, "When a name appears on the bus, the new owner must be the unique name itself.");
+				match name {
+					BusName::Unique(unique_name) => {
+						// `zvariant::Optional` has deref target `Option`.
+						match (&*old, &*new) {
+							// Application appeared on the bus.
+							(None, Some(new_owner)) => {
+								debug_assert_eq!(new_owner, &unique_name, "When a name appears on the bus, the new owner must be the unique name itself.");
 
-									if let Ok(()) = peers.insert_unique(&unique_name, &conn).await.inspect_err(|#[allow(unused_variables)] err| {
+								if let Ok(()) = peers
+									.insert_unique(&unique_name, &conn)
+									.await
+									.inspect_err(|#[allow(unused_variables)] err| {
 										#[cfg(feature = "tracing")]
 										warn!("Failed to insert unique name: {unique_name}: {err}");
 									}) {
-										#[cfg(feature = "tracing")]
-										info!("Inserted unique name: {unique_name} into the peer list.");
-									};
-
-								}
-								// Unique name left the bus.
-								(Some(old), None) => {
-									debug_assert!(old == &unique_name, "When a unique name is removed from the bus, the old owner must be the unique name itself.");
-									peers.remove_unique(&unique_name);
-
 									#[cfg(feature = "tracing")]
-									info!("Peer with unique name: {unique_name} left the bus - removed from peer list.");
-								}
+									info!(
+										"Inserted unique name: {unique_name} into the peer list."
+									);
+								};
+							}
+							// Unique name left the bus.
+							(Some(old), None) => {
+								debug_assert!(old == &unique_name, "When a unique name is removed from the bus, the old owner must be the unique name itself.");
+								peers.remove_unique(&unique_name);
 
-								// Unknown combination.
-								(_, _) => {
-									#[cfg(feature = "tracing")]
-									debug!("NameOwnerChanged` with unique name: {unique_name} has unknown argument combination ({old:?}, {new:?}).");
-								}
+								#[cfg(feature = "tracing")]
+								info!("Peer with unique name: {unique_name} left the bus - removed from peer list.");
+							}
+
+							// Unknown combination.
+							(_, _) => {
+								#[cfg(feature = "tracing")]
+								debug!("NameOwnerChanged` with unique name: {unique_name} has unknown argument combination ({old:?}, {new:?}).");
 							}
 						}
-						BusName::WellKnown(well_known_name) => {
-							match (&*old, &*new) {
-								// Unknown mutatuion. Well-known names should always have at least a new or old owner.
-								(None, None) => {
-									#[cfg(feature = "tracing")]
-									debug!("Received `NameOwnerChanged` event with no old or new owner for well-known name: {}", well_known_name);
-								}
+					}
+					BusName::WellKnown(well_known_name) => {
+						match (&*old, &*new) {
+							// Unknown mutatuion. Well-known names should always have at least a new or old owner.
+							(None, None) => {
+								#[cfg(feature = "tracing")]
+								debug!("Received `NameOwnerChanged` event with no old or new owner for well-known name: {}", well_known_name);
+							}
 
-								// Well-known name appeared on the bus.
-								(None, Some(new_owner_unique_name)) => {
-									if let Ok(()) = peers.insert_well_known(
+							// Well-known name appeared on the bus.
+							(None, Some(new_owner_unique_name)) => {
+								if let Ok(()) = peers.insert_well_known(
 										&well_known_name,
 										new_owner_unique_name,
 										&conn,
@@ -651,43 +646,45 @@ impl Peers {
 										#[cfg(feature = "tracing")]
 										info!("Well-known name: {} with owner: {} inserted into the peer list.", &well_known_name, &new_owner_unique_name);
 									}
-								}
+							}
 
-								// Well-known name left the bus.
-								(Some(old_owner_unique_name), None) => {
-									peers.remove_well_known(
-										&well_known_name,
-										old_owner_unique_name,
-									);
+							// Well-known name left the bus.
+							(Some(old_owner_unique_name), None) => {
+								peers.remove_well_known(&well_known_name, old_owner_unique_name);
 
-									#[cfg(feature = "tracing")]
-									info!(
+								#[cfg(feature = "tracing")]
+								info!(
 										"Well-known name: {} with owner: {} removed from the peer list.",
 										&well_known_name,
 										&old_owner_unique_name
 									);
-								},
+							}
 
-								// Well-known name received a new owner on the bus.
-								(Some(old_owner_unique_name), Some(new_owner_unique_name)) => {
-									if let Ok(()) = peers.update_well_known_owner(&well_known_name, old_owner_unique_name, new_owner_unique_name, &conn).await.inspect_err(|#[allow(unused_variables)] err| {
+							// Well-known name received a new owner on the bus.
+							(Some(old_owner_unique_name), Some(new_owner_unique_name)) => {
+								if let Ok(()) = peers.update_well_known_owner(&well_known_name, old_owner_unique_name, new_owner_unique_name, &conn).await.inspect_err(|#[allow(unused_variables)] err| {
 										#[cfg(feature = "tracing")]
 										warn!("Failed to update well-known name: {} owner from: {} to: {} - {}", &well_known_name, &old_owner_unique_name, &new_owner_unique_name, err);
 									}) {
 										#[cfg(feature = "tracing")]
 										info!("Well-known name: {} updated owner from: {} to: {}", &well_known_name, &old_owner_unique_name, &new_owner_unique_name);
 									};
-								}
 							}
 						}
-					} // End of match on `name`
-				} // End of while loop
+					}
+				} // End of match on `name`
+			} // End of while loop
 
-				#[cfg(feature = "tracing")]
-				tracing::warn!("Peer listener task stopped, clearing peers list.");
-				peers.clear();
-			}, "PeerListenerTask")
-			.detach();
+			#[cfg(feature = "tracing")]
+			tracing::warn!("Peer listener task stopped, clearing peers list.");
+			peers.clear();
+		};
+		#[cfg(feature = "tokio")]
+		if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+			runtime.spawn(listener);
+			return;
+		}
+		zruntime::spawn(listener).detach();
 	}
 
 	/// Clears the list of peers.
