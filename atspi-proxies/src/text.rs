@@ -67,8 +67,8 @@
 //! let object_path = "/org/a11y/atspi/accessible/root";
 //!
 //! let text = TextProxy::builder(&conn)
-//!     .destination(bus_name)?
-//!     .path(object_path)?
+//!     .destination(bus_name)
+//!     .path(object_path)
 //!     .cache_properties(CacheProperties::No) // Disable property caching
 //!     .build()
 //!     .await?;
@@ -126,7 +126,7 @@ pub trait Text {
 		coord_type: CoordType,
 		x_clip_type: ClipType,
 		y_clip_type: ClipType,
-	) -> zbus::Result<Vec<(i32, i32, String, zbus::zvariant::OwnedValue)>>;
+	) -> zbus::Result<Vec<(i32, i32, String, zbus::OwnedVariant)>>;
 
 	/// `GetCharacterAtOffset` method
 	fn get_character_at_offset(&self, offset: i32) -> zbus::Result<i32>;

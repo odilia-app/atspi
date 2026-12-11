@@ -25,9 +25,7 @@ async fn test_recv_remove_accessible() {
 		let member = "RemoveAccessible";
 
 		zbus::Message::signal(path, iface, member)
-			.expect("Could not create signal")
 			.sender(unique_bus_name.clone())
-			.expect("Could not set sender")
 			.build(&remove_body)
 			.unwrap()
 	};
@@ -83,9 +81,7 @@ async fn test_recv_add_accessible() {
 		let add_body = CacheItem::default();
 
 		zbus::Message::signal(path, iface, member)
-			.expect("could not create signal")
 			.sender(unique_bus_name.clone())
-			.expect("could not set sender")
 			.build(&add_body)
 			.unwrap()
 	};
@@ -145,16 +141,14 @@ async fn test_recv_add_accessible_unmarshalled_body() {
 		let add_body = CacheItem::default();
 
 		Message::signal(path, iface, member)
-			.expect("Could not create Builder for signal")
 			.sender(unique_bus_name.clone())
-			.expect("Could not set sender")
-			.build(&(add_body)) // <--- Note the unmarshalled body
+			.build(&(add_body,)) // One D-Bus argument containing the entire cache item
 			.unwrap()
 	};
 
 	assert_eq!(
 		msg.body().signature(),
-		&zbus_lockstep::signal_body_type_signature!("AddAccessible")
+		&zbus::Signature::structure([zbus_lockstep::signal_body_type_signature!("AddAccessible")])
 	);
 
 	atspi
@@ -186,4 +180,41 @@ async fn test_recv_add_accessible_unmarshalled_body() {
 			break;
 		}
 	}
+}
+
+#[tokio::test]
+async fn send_event_uses_the_connection_sender_and_preserves_the_payload() {
+	let sender = AccessibilityConnection::new().await.unwrap();
+	let receiver = AccessibilityConnection::new().await.unwrap();
+	let name = sender.connection().unique_name().unwrap();
+	let rule = format!(
+		"type='signal',sender='{name}',interface='org.a11y.atspi.Cache',member='RemoveAccessible'"
+	);
+	let mut messages =
+		zbus::MessageStream::for_match_rule(rule.as_str(), receiver.connection(), None)
+			.await
+			.unwrap();
+	let item = ObjectRef::from_static_str_unchecked(":1.42", "/test/cache");
+	let removed = ObjectRef::from_static_str_unchecked(":1.42", "/test/child");
+	sender
+		.send_event(RemoveAccessibleEvent {
+			item: item.clone().into(),
+			node_removed: removed.clone().into(),
+		})
+		.await
+		.unwrap();
+
+	let msg = tokio::time::timeout(Duration::from_secs(2), messages.next())
+		.await
+		.unwrap()
+		.unwrap()
+		.unwrap();
+	let header = msg.header();
+	assert_eq!(header.sender().unwrap().as_str(), name.as_str());
+	assert_eq!(header.path().unwrap(), item.path());
+	assert_eq!(
+		msg.body().signature(),
+		&zbus_lockstep::signal_body_type_signature!("RemoveAccessible")
+	);
+	assert_eq!(msg.body().deserialize::<ObjectRef>().unwrap(), removed);
 }

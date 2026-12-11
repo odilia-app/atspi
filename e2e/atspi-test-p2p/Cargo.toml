@@ -8,6 +8,6 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 atspi = { path = "../../atspi", features = ["tracing", "p2p", "tokio", "zbus"] }
-tokio = { version = "1.38.2", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tracing = { workspace = true, features = ["std"] }
 tracing-subscriber = "0.3"

@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use zvariant::Type;
+use zbus::Type;
 
 /// An action which may be triggered through the accessibility API.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -16,8 +16,8 @@ pub struct Action {
 #[cfg(test)]
 mod test {
 	use super::Action;
+	use zbus::Type;
 	use zbus_lockstep::method_return_signature;
-	use zvariant::Type;
 	#[test]
 	fn validate_action_signature() {
 		// signature is of type `a(sss)`, where `(sss)` is the type we're validating.

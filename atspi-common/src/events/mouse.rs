@@ -71,7 +71,7 @@ impl MessageConversion<'_> for AbsEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self { item: item.into(), x: body.detail1(), y: body.detail2() })
 	}
 	fn from_message_unchecked(msg: &zbus::Message, header: &Header) -> Result<Self, AtspiError> {
@@ -89,7 +89,7 @@ impl MessageConversion<'_> for RelEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self { item: item.into(), x: body.detail1(), y: body.detail2() })
 	}
 
@@ -109,7 +109,7 @@ impl MessageConversion<'_> for ButtonEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self {
 			item: item.into(),
 			detail: body.take_kind(),

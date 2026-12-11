@@ -51,14 +51,8 @@ pub enum AtspiError {
 	/// Null-reference error. This is used when an `ObjectRef` is expected to be non-null, but it is null.
 	NullRef(&'static str),
 
-	/// A `zbus` or `zbus::Fdo` error. variant.
-	Zbus(String),
-
-	/// A `zbus_names` error variant
-	ZBusNames(zbus_names::Error),
-
-	/// A `zbus_names` error variant
-	Zvariant(zvariant::Error),
+	/// A D-Bus transport, name validation, or wire format error.
+	Zbus(zbus::Error),
 
 	/// Failed to parse a string into an enum variant
 	ParseError(&'static str),
@@ -121,14 +115,6 @@ impl std::fmt::Display for AtspiError {
 				f.write_str("ZBus Error: ")?;
 				e.fmt(f)
 			}
-			Self::Zvariant(e) => {
-				f.write_str("Zvariant error: ")?;
-				e.fmt(f)
-			}
-			Self::ZBusNames(e) => {
-				f.write_str("ZBus_names Error: ")?;
-				e.fmt(f)
-			}
 			Self::ParseError(e) => f.write_str(e),
 			Self::PathConversionError(e) => {
 				f.write_str("ID cannot be extracted from the path: ")?;
@@ -164,26 +150,13 @@ impl From<std::num::TryFromIntError> for AtspiError {
 #[cfg(feature = "zbus")]
 impl From<zbus::fdo::Error> for AtspiError {
 	fn from(e: zbus::fdo::Error) -> Self {
-		Self::Zbus(format!("{e:?}"))
+		Self::Zbus(e.into())
 	}
 }
 
-#[cfg(feature = "zbus")]
 impl From<zbus::Error> for AtspiError {
 	fn from(e: zbus::Error) -> Self {
-		Self::Zbus(format!("{e:?}"))
-	}
-}
-
-impl From<zbus_names::Error> for AtspiError {
-	fn from(e: zbus_names::Error) -> Self {
-		Self::ZBusNames(e)
-	}
-}
-
-impl From<zvariant::Error> for AtspiError {
-	fn from(e: zvariant::Error) -> Self {
-		Self::Zvariant(e)
+		Self::Zbus(e)
 	}
 }
 
@@ -217,3 +190,24 @@ impl std::fmt::Display for ObjectPathConversionError {
 	}
 }
 impl std::error::Error for ObjectPathConversionError {}
+
+#[cfg(test)]
+mod tests {
+	use super::AtspiError;
+
+	#[test]
+	fn invalid_object_path_preserves_the_wire_error() {
+		let err = zbus::ObjectPath::try_from("relative/path").unwrap_err();
+		assert!(matches!(AtspiError::from(err), AtspiError::Zbus(zbus::Error::InvalidObjectPath)));
+	}
+
+	#[cfg(feature = "zbus")]
+	#[test]
+	fn fdo_error_preserves_its_kind_and_message() {
+		let err = zbus::fdo::Error::AccessDenied("private object".into());
+		let AtspiError::Zbus(zbus::Error::FDO(source)) = AtspiError::from(err.clone()) else {
+			panic!("expected a typed FDO error");
+		};
+		assert_eq!(*source, err);
+	}
+}

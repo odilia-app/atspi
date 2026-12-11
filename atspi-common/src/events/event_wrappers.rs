@@ -45,10 +45,10 @@ use crate::{events::DBusMember, CacheItem, LegacyCacheItem};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "zbus")]
 use zbus::message::Header;
-use zbus_names::UniqueName;
-use zvariant::ObjectPath;
+use zbus::names::UniqueName;
+use zbus::ObjectPath;
 #[cfg(feature = "zbus")]
-use zvariant::Type;
+use zbus::Type;
 
 impl_from_user_facing_event_for_interface_event_enum!(
 	EventListenerRegisteredEvent,
@@ -1292,7 +1292,7 @@ impl EventWrapperMessageConversion for CacheEvents {
 		match member.as_str() {
 			AddAccessibleEvent::DBUS_MEMBER => {
 				let body = msg.body();
-				let sig = body.signature();
+				let sig = super::event_body_signature(body.signature());
 				if sig == CacheItem::SIGNATURE {
 					Ok(CacheEvents::Add(AddAccessibleEvent::from_message_unchecked(msg, hdr)?))
 				} else if sig == LegacyCacheItem::SIGNATURE {

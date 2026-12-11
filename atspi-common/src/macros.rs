@@ -23,14 +23,14 @@
 macro_rules! impl_event_properties {
 	($type:ty) => {
 		impl crate::EventProperties for $type {
-			fn sender(&self) -> zbus_names::UniqueName<'_> {
+			fn sender(&self) -> zbus::names::UniqueName<'_> {
 				self.item
 					.name()
 					.expect("Events are received with valid ObjectRef")
 					.as_ref()
 			}
 
-			fn path(&self) -> zvariant::ObjectPath<'_> {
+			fn path(&self) -> zbus::ObjectPath<'_> {
 				self.item.path().as_ref()
 			}
 		}
@@ -247,8 +247,8 @@ macro_rules! impl_try_from_event_for_user_facing_type {
 ///         event.path(),
 ///         StateChangedEvent::DBUS_INTERFACE,
 ///         StateChangedEvent::DBUS_MEMBER,
-///     )?
-///     .sender(event.sender())?
+///     )
+///     .sender(event.sender())
 ///     .build(&event.body())?)
 ///  }
 /// }
@@ -264,8 +264,8 @@ macro_rules! impl_to_dbus_message {
 					event.path(),
 					<$type as DBusInterface>::DBUS_INTERFACE,
 					<$type as DBusMember>::DBUS_MEMBER,
-				)?
-				.sender(event.sender().to_string())?
+				)
+				.sender(event.sender().to_string())
 				.build(&event.body())?)
 			}
 		}
@@ -307,7 +307,7 @@ macro_rules! impl_from_dbus_message {
 			fn try_from(msg: &'msg zbus::Message) -> Result<Self, Self::Error> {
 				use crate::events::{EventBody, EventBodyQtBorrowed};
 				use crate::events::traits::{MessageConversion, MessageConversionExt};
-				use zvariant::Type;
+				use zbus::Type;
 				use crate::ObjectRef;
 
 				let hdr = msg.header();
@@ -316,7 +316,7 @@ macro_rules! impl_from_dbus_message {
 				let item = ObjectRef::try_from(&hdr)?;
 
 				let body = msg.body();
-				let signature = body.signature();
+				let signature = crate::events::event_body_signature(body.signature());
 
 				if signature == EventBody::SIGNATURE || signature == EventBodyQtBorrowed::SIGNATURE {
 					Ok(Self::from_message_unchecked_parts(item, body)?)
@@ -369,9 +369,7 @@ macro_rules! generic_event_test_case {
 				event_struct.path().as_str(),
 				<$type as crate::events::DBusMember>::DBUS_MEMBER,
 			)
-			.unwrap()
 			.sender(event_struct.sender().as_str())
-			.unwrap()
 			.build(&(body,))
 			.unwrap();
 			let header = body2.header();
@@ -415,8 +413,8 @@ macro_rules! event_has_matching_xml_definition {
 	    let possible_names: Vec<String> = xml.interfaces().iter().map(|int| int.name().as_str().to_string()).collect();
         panic!("{} has interface name {}, but it was not found in the list of interfaces defined in the XML: {:?}", std::any::type_name::<$type>(), <$type>::DBUS_INTERFACE, possible_names);
       };
-        let Some(_member) = interface.signals().iter().find(|mem| mem.name() == <$type>::DBUS_MEMBER) else {
-        let possible_names: Vec<String> = interface.signals().iter().map(|mem| mem.name().as_str().to_string()).collect();
+        let Some(_member) = interface.signals().find(|mem| mem.name() == <$type>::DBUS_MEMBER) else {
+        let possible_names: Vec<String> = interface.signals().map(|mem| mem.name().as_str().to_string()).collect();
         panic!("{} has interface name {} and member name {}, but it was not found in the list of members defined in the corresponding interface in the XML: {:?}", std::any::type_name::<$type>(), <$type>::DBUS_INTERFACE, <$type>::DBUS_MEMBER, possible_names);
       };
 		}
@@ -441,9 +439,7 @@ macro_rules! zbus_message_qtspi_test_case {
         ev.interface(),
         ev.member(),
       )
-        .unwrap()
         .sender(":0.0")
-        .unwrap()
         .build(&(qt,))
         .unwrap();
           <$type>::try_from(&msg).expect("Should be able to use an EventBodyQtOwned for any type whose BusProperties::Body = EventBodyOwned");
@@ -464,9 +460,7 @@ macro_rules! zbus_message_qtspi_test_case {
         ev.interface(),
         ev.member(),
       )
-        .unwrap()
         .sender(":0.0")
-        .unwrap()
         .build(&(qt,))
         .unwrap();
         assert_matches!(Event::try_from(&msg), Ok(_));
@@ -518,9 +512,7 @@ macro_rules! zbus_message_test_case {
 				"org.a11y.atspi.technically.valid",
 				"MadeUpMember",
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&())
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -537,9 +529,7 @@ macro_rules! zbus_message_test_case {
 				"org.a11y.atspi.technically.valid",
 				"MadeUpMember",
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&<$type>::default().body())
 			.unwrap();
 			let hdr = fake_msg.header();
@@ -555,9 +545,7 @@ macro_rules! zbus_message_test_case {
 				<$type as crate::events::DBusInterface>::DBUS_INTERFACE,
 				"MadeUpMember",
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&())
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -572,9 +560,7 @@ macro_rules! zbus_message_test_case {
 				<$type as crate::events::DBusInterface>::DBUS_INTERFACE,
 				<$type as crate::events::DBusMember>::DBUS_MEMBER,
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&())
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -591,9 +577,7 @@ macro_rules! zbus_message_test_case {
 				<$type as crate::events::DBusInterface>::DBUS_INTERFACE,
 				<$type as crate::events::DBusMember>::DBUS_MEMBER,
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&invalid_body)
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -609,9 +593,7 @@ macro_rules! zbus_message_test_case {
 				"org.a11y.atspi.accessible.technically.valid",
 				"FakeMember",
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&<$type>::default().body())
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -628,9 +610,7 @@ macro_rules! zbus_message_test_case {
 				"org.a11y.atspi.accessible.technically.valid",
 				<$type as crate::events::DBusMember>::DBUS_MEMBER,
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&<$type>::default().body())
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -646,9 +626,7 @@ macro_rules! zbus_message_test_case {
 				<$type as crate::events::DBusInterface>::DBUS_INTERFACE,
 				"MadeUpMember",
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&<$type>::default().body())
 			.unwrap();
 			let event = <$type>::try_from(&fake_msg);
@@ -721,9 +699,7 @@ macro_rules! event_wrapper_test_cases {
 				"org.a11y.atspi.technically.valid.lol",
 				<$ufet as crate::events::DBusMember>::DBUS_MEMBER,
 			)
-			.unwrap()
 			.sender(":0.0")
-			.unwrap()
 			.build(&<$ufet>::default().body())
 			.unwrap();
 
@@ -754,9 +730,7 @@ macro_rules! event_wrapper_test_cases {
 					<$ufet as crate::events::DBusInterface>::DBUS_INTERFACE,
 					"FakeFunctionLol",
 				)
-				.unwrap()
 				.sender(":0.0")
-				.unwrap()
 				.build(&<$ufet>::default().body())
 				.unwrap();
 				// As above, the `msg.try_into()?` is provided through the `impl_from_dbus_message` macro.
@@ -771,9 +745,7 @@ macro_rules! event_wrapper_test_cases {
 					"org.a11y.atspi.technically.allowed",
 					"FakeFunctionLol",
 				)
-				.unwrap()
 				.sender(":0.0")
-				.unwrap()
 				.build(&<$ufet>::default().body())
 				.unwrap();
 				// As above, the `msg.try_into()?` is provided through the `impl_from_dbus_message` macro.
@@ -791,9 +763,7 @@ macro_rules! event_wrapper_test_cases {
 					<$ufet as crate::events::DBusInterface>::DBUS_INTERFACE,
 					<$ufet as crate::events::DBusMember>::DBUS_MEMBER,
 				)
-				.unwrap()
 				.sender(":0.0")
-				.unwrap()
 				.build(&<$ufet>::default().body())
 				.unwrap();
 				// As above, the `msg.try_into()?` is provided through the `impl_from_dbus_message` macro.
@@ -946,7 +916,7 @@ macro_rules! impl_msg_conversion_ext_for_target_type_with_specified_body_type {
 ///
 ///         let item = ObjectRefOwned::try_from(header)?;
 ///         let msg_body = msg.body();
-///         let signature = msg_body.signature();
+///         let signature = crate::events::event_body_signature(msg_body.signature());
 ///
 ///         if signature == crate::events::EventBodyOwned::SIGNATURE
 ///             || signature == crate::events::EventBodyQtOwned::SIGNATURE
@@ -968,14 +938,14 @@ macro_rules! impl_msg_conversion_ext_for_target_type {
 		#[cfg(feature = "zbus")]
 		impl<'msg> crate::events::MessageConversionExt<'msg, crate::events::EventBody<'msg>> for $target_type {
 			fn try_from_message(msg: &'msg zbus::Message, header: &Header) -> Result<Self, AtspiError> {
-				use zvariant::Type;
+				use zbus::Type;
 				use crate::events::traits::MessageConversion;
 				Self::validate_interface(header)?;
 				Self::validate_member(header)?;
 
 				let item = ObjectRefOwned::try_from(header)?;
 				let msg_body = msg.body();
-				let signature = msg_body.signature();
+				let signature = crate::events::event_body_signature(msg_body.signature());
 
 				if signature == crate::events::EventBodyOwned::SIGNATURE
 					|| signature == crate::events::EventBodyQtOwned::SIGNATURE

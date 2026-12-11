@@ -15,7 +15,8 @@ version                = "0.15.0"
 
 [features]
 default  = ["p2p", "wrappers"]
-p2p      = ["dep:futures-lite", "zbus/p2p"]
+p2p      = ["dep:futures-lite", "zbus/p2p", "dep:zruntime"]
+tokio    = ["dep:tokio", "zbus/tokio"]
 tracing  = ["dep:tracing"]
 wrappers = ["atspi-common/wrappers", "dep:futures-lite"]
 
@@ -24,7 +25,9 @@ atspi-common   = { path = "../atspi-common/", version = "0.15.0", default-featur
 atspi-proxies  = { path = "../atspi-proxies/", version = "0.15.0" }
 futures-lite   = { version = "2.6.0", default-features = false, optional = true }
 tracing        = { optional = true, workspace = true }
-zbus.workspace = true
+tokio          = { workspace = true, features = ["rt"], optional = true }
+zbus           = { workspace = true, features = ["default-rt", "proxy"] }
+zruntime       = { version = "0.2", default-features = false, features = ["runtime", "helper"], optional = true }
 
 [dev-dependencies]
 enumflags2.workspace = true

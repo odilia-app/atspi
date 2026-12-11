@@ -2,16 +2,20 @@
 //!
 //! # Considerations on using executors and P2P
 //!
-//! Every connection has a zbus `Executor` instance, on which tasks can be launched. Internally, zbus uses this executor for all sorts of tasks: listening for D-Bus signals,
-//! keeping property caches up to date, handling timeout errors, etc.
+//! [`AccessibilityConnection::new`](crate::AccessibilityConnection::new) keeps the
+//! accessibility bus connection open and starts one task to listen for peers joining
+//! or leaving the bus. Each connected [`Peer`] has its own direct D-Bus connection.
+//! Proxies for objects in that peer reuse the connection, so opening more proxies
+//! for the same application does not open more sockets.
 //!
-//! When zbus users use `tokio` (zbus feature "tokio" set), zbus will latch onto the tokio runtime.
-//! The `Executor` instance will be empty and all zbus tasks are run on the user's tokio runtime.
-//! However, when using any other executor (smol, glommio, etc.), each `Connection` will spin up a thread with an `async_executor::Executor`.
-//!
-//! Typically an application will have a single connection, but with P2P, your application will have a connection with each application that supports it.
-//! Consequently, on anything but tokio, applications will get an extra thread with an `async_executor` for each connection!
-//! (So picking smol won't necessarily make your application small in the context of P2P.)
+//! Each additional peer costs a socket and connection-handling tasks. In zbus 6
+//! those tasks can share a runtime across peers. With the `tokio` feature enabled
+//! and a Tokio runtime active, the connections and the peer listener use Tokio.
+//! Otherwise they use zruntime. For example, when another executor such as smol
+//! drives the application, zbus uses the process-wide shared zruntime. On Linux,
+//! one helper thread can drive that runtime for all those connections. See
+//! [`SharedRuntime::current`](https://docs.rs/zruntime/0.2.4/zruntime/struct.Runtime.html#method.current)
+//! for how zruntime selects and drives the shared runtime.
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
@@ -29,8 +33,7 @@ use zbus::{
 		BusName, OwnedBusName, OwnedUniqueName, OwnedWellKnownName, UniqueName, WellKnownName,
 	},
 	proxy::{CacheProperties, Defaults},
-	zvariant::ObjectPath,
-	Address,
+	Address, ObjectPath,
 };
 
 #[cfg(feature = "tracing")]
@@ -133,7 +136,7 @@ impl Peer {
 			}
 		};
 
-		let p2p_connection = Builder::address(socket_address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(socket_address.clone()).p2p().build().await?;
 
 		Ok(Peer { unique_name, well_known_name, socket_address, p2p_connection })
 	}
@@ -174,7 +177,7 @@ impl Peer {
 		// Get the application proxy for the bus name
 		// ApplicationProxy has a valid default path.
 		let application_proxy = ApplicationProxy::builder(conn)
-			.destination(&bus_name)?
+			.destination(&bus_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -193,8 +196,8 @@ impl Peer {
 		path: &ObjectPath<'_>,
 	) -> AtspiResult<atspi_proxies::proxy_ext::Proxies<'_>> {
 		let accessible_proxy = AccessibleProxy::builder(&self.p2p_connection)
-			.path(path.to_owned())?
-			.destination(&self.unique_name)?
+			.path(path.to_owned())
+			.destination(&self.unique_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -209,8 +212,8 @@ impl Peer {
 	pub async fn as_root_accessible_proxy(&self) -> AtspiResult<AccessibleProxy<'_>> {
 		let bus_name = self.unique_name.as_ref();
 		AccessibleProxy::builder(&self.p2p_connection)
-			.path(ACCESSIBLE_ROOT_PATH)?
-			.destination(bus_name)?
+			.path(ACCESSIBLE_ROOT_PATH)
+			.destination(bus_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -228,8 +231,8 @@ impl Peer {
 		let path = obj.path();
 		let bus_name = self.unique_name.as_ref();
 		AccessibleProxy::builder(&self.p2p_connection)
-			.path(path)?
-			.destination(bus_name)?
+			.path(path)
+			.destination(bus_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -257,7 +260,7 @@ impl BusNameExt for BusName<'_> {
 	async fn get_p2p_address(&self, conn: &zbus::Connection) -> AtspiResult<Address> {
 		// This relies on the default path for `ApplicationProxy`.
 		let application_proxy = application::ApplicationProxy::builder(conn)
-			.destination(self)?
+			.destination(self)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -299,8 +302,8 @@ impl Peers {
 			.as_ref()
 			.expect("RegistryProxy `default_destination` is not set");
 		let reg_accessible = AccessibleProxy::builder(conn)
-			.path(ACCESSIBLE_ROOT_PATH)?
-			.destination(registry_well_known_name)?
+			.path(ACCESSIBLE_ROOT_PATH)
+			.destination(registry_well_known_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -454,7 +457,7 @@ impl Peers {
 	) -> AtspiResult<()> {
 		let bus_name = BusName::Unique(unique_name.as_ref());
 		let address = bus_name.get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(address.clone()).p2p().build().await?;
 
 		let unique_name = OwnedUniqueName::from(unique_name.clone());
 
@@ -481,7 +484,7 @@ impl Peers {
 	) -> AtspiResult<()> {
 		let bus_name = BusName::WellKnown(well_known_name.clone());
 		let address = bus_name.get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(address.clone()).p2p().build().await?;
 
 		let well_known_name = OwnedWellKnownName::from(well_known_name.clone());
 		let unique_name = OwnedUniqueName::from(name_owner.clone());
@@ -517,7 +520,7 @@ impl Peers {
 		conn: &zbus::Connection,
 	) -> AtspiResult<()> {
 		let socket_address = BusName::from(new_name_owner.clone()).get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(socket_address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(socket_address.clone()).p2p().build().await?;
 
 		let well_known_name = Some(OwnedWellKnownName::from(well_known_name.clone()));
 		let old_name_owner = OwnedUniqueName::from(old_name_owner.clone());
@@ -547,9 +550,6 @@ impl Peers {
 	///
 	/// This task listens for `NameOwnerChanged` signals and updates the list of peers accordingly.
 	///
-	/// # executor
-	/// The task is spawned on the executor of the `zbus::Connection`.
-	///
 	/// # Note
 	/// This function is called internally by `AccessibilityConnection::new()`.
 	#[allow(clippy::too_many_lines)]
@@ -558,89 +558,97 @@ impl Peers {
 		// This is necessary because the async task needs to own these values.
 		let peers = self.clone();
 		let conn = conn.clone();
-		let executor = conn.executor().clone();
 
-		executor.spawn(async move {
-    		let dbus_proxy = match DBusProxy::new(&conn).await {
-    			Ok(proxy) => proxy,
-    			#[allow(unused_variables)]
-    			Err(err) => { // `err` use depends on `tracing`, so allow(unused_variables)
-    				#[cfg(feature = "tracing")]
-    				tracing::error!("Failed to create DBusProxy for peer listener: {err}");
-    				return;
-    			}
-    		};
+		let listener = async move {
+			let dbus_proxy = match DBusProxy::new(&conn).await {
+				Ok(proxy) => proxy,
+				#[allow(unused_variables)]
+				Err(err) => {
+					// `err` use depends on `tracing`, so allow(unused_variables)
+					#[cfg(feature = "tracing")]
+					tracing::error!("Failed to create DBusProxy for peer listener: {err}");
+					return;
+				}
+			};
 
-			let Ok(mut name_owner_changed_stream) = dbus_proxy.receive_name_owner_changed().await.inspect_err(|#[allow(unused_variables)] err| {
-				#[cfg(feature = "tracing")]
-				debug!("Failed to receive `NameOwnerChanged` stream: {err}");
-			}) else {
+			let Ok(mut name_owner_changed_stream) = dbus_proxy
+				.receive_name_owner_changed()
+				.await
+				.inspect_err(|#[allow(unused_variables)] err| {
+					#[cfg(feature = "tracing")]
+					debug!("Failed to receive `NameOwnerChanged` stream: {err}");
+				})
+			else {
 				return;
 			};
 
 			while let Some(name_owner_event) = name_owner_changed_stream.next().await {
-					let Ok(args) = name_owner_event.args() else {
-						#[cfg(feature = "tracing")]
-						tracing::debug!("Received name owner changed event without args, skipping.");
-						continue;
-					};
-					let name = args.name().clone();
-					let new = args.new_owner().clone();
-					let old = args.old_owner().clone();
+				let Ok(args) = name_owner_event.args() else {
+					#[cfg(feature = "tracing")]
+					tracing::debug!("Received name owner changed event without args, skipping.");
+					continue;
+				};
+				let name = args.name().clone();
+				let new = args.new_owner().clone();
+				let old = args.old_owner().clone();
 
-					// `NameOwnerChanged` table (U = Unique, W = Well-Known):
-					// | Name | Old Owner | New Owner | Operation |
-					// |------|-----------|-----------|----------|
-					// |   U  |   None    |  Some(U)  |  Add     |
-					// |   U  |   Some(U) |    None   |  Remove  |
-					// |   W  |   None    |  Some(U)  |  Add     |
-					// |   W  |   Some(U) |    None   |  Remove  |
-					// |   W  |   Some(U) |  Some(U)  |  Replace |
+				// `NameOwnerChanged` table (U = Unique, W = Well-Known):
+				// | Name | Old Owner | New Owner | Operation |
+				// |------|-----------|-----------|----------|
+				// |   U  |   None    |  Some(U)  |  Add     |
+				// |   U  |   Some(U) |    None   |  Remove  |
+				// |   W  |   None    |  Some(U)  |  Add     |
+				// |   W  |   Some(U) |    None   |  Remove  |
+				// |   W  |   Some(U) |  Some(U)  |  Replace |
 
-					match name {
-						BusName::Unique(unique_name) => {
-							// `zvariant:Optional` has deref target `Option`.
-							match (&*old, &*new) {
-								// Application appeared on the bus.
-								(None, Some(new_owner)) => {
-									debug_assert_eq!(new_owner, &unique_name, "When a name appears on the bus, the new owner must be the unique name itself.");
+				match name {
+					BusName::Unique(unique_name) => {
+						// `zbus::Optional` has deref target `Option`.
+						match (&*old, &*new) {
+							// Application appeared on the bus.
+							(None, Some(new_owner)) => {
+								debug_assert_eq!(new_owner, &unique_name, "When a name appears on the bus, the new owner must be the unique name itself.");
 
-									if let Ok(()) = peers.insert_unique(&unique_name, &conn).await.inspect_err(|#[allow(unused_variables)] err| {
+								if let Ok(()) = peers
+									.insert_unique(&unique_name, &conn)
+									.await
+									.inspect_err(|#[allow(unused_variables)] err| {
 										#[cfg(feature = "tracing")]
 										warn!("Failed to insert unique name: {unique_name}: {err}");
 									}) {
-										#[cfg(feature = "tracing")]
-										info!("Inserted unique name: {unique_name} into the peer list.");
-									};
-
-								}
-								// Unique name left the bus.
-								(Some(old), None) => {
-									debug_assert!(old == &unique_name, "When a unique name is removed from the bus, the old owner must be the unique name itself.");
-									peers.remove_unique(&unique_name);
-
 									#[cfg(feature = "tracing")]
-									info!("Peer with unique name: {unique_name} left the bus - removed from peer list.");
-								}
+									info!(
+										"Inserted unique name: {unique_name} into the peer list."
+									);
+								};
+							}
+							// Unique name left the bus.
+							(Some(old), None) => {
+								debug_assert!(old == &unique_name, "When a unique name is removed from the bus, the old owner must be the unique name itself.");
+								peers.remove_unique(&unique_name);
 
-								// Unknown combination.
-								(_, _) => {
-									#[cfg(feature = "tracing")]
-									debug!("NameOwnerChanged` with unique name: {unique_name} has unknown argument combination ({old:?}, {new:?}).");
-								}
+								#[cfg(feature = "tracing")]
+								info!("Peer with unique name: {unique_name} left the bus - removed from peer list.");
+							}
+
+							// Unknown combination.
+							(_, _) => {
+								#[cfg(feature = "tracing")]
+								debug!("NameOwnerChanged` with unique name: {unique_name} has unknown argument combination ({old:?}, {new:?}).");
 							}
 						}
-						BusName::WellKnown(well_known_name) => {
-							match (&*old, &*new) {
-								// Unknown mutatuion. Well-known names should always have at least a new or old owner.
-								(None, None) => {
-									#[cfg(feature = "tracing")]
-									debug!("Received `NameOwnerChanged` event with no old or new owner for well-known name: {}", well_known_name);
-								}
+					}
+					BusName::WellKnown(well_known_name) => {
+						match (&*old, &*new) {
+							// Unknown mutatuion. Well-known names should always have at least a new or old owner.
+							(None, None) => {
+								#[cfg(feature = "tracing")]
+								debug!("Received `NameOwnerChanged` event with no old or new owner for well-known name: {}", well_known_name);
+							}
 
-								// Well-known name appeared on the bus.
-								(None, Some(new_owner_unique_name)) => {
-									if let Ok(()) = peers.insert_well_known(
+							// Well-known name appeared on the bus.
+							(None, Some(new_owner_unique_name)) => {
+								if let Ok(()) = peers.insert_well_known(
 										&well_known_name,
 										new_owner_unique_name,
 										&conn,
@@ -651,43 +659,45 @@ impl Peers {
 										#[cfg(feature = "tracing")]
 										info!("Well-known name: {} with owner: {} inserted into the peer list.", &well_known_name, &new_owner_unique_name);
 									}
-								}
+							}
 
-								// Well-known name left the bus.
-								(Some(old_owner_unique_name), None) => {
-									peers.remove_well_known(
-										&well_known_name,
-										old_owner_unique_name,
-									);
+							// Well-known name left the bus.
+							(Some(old_owner_unique_name), None) => {
+								peers.remove_well_known(&well_known_name, old_owner_unique_name);
 
-									#[cfg(feature = "tracing")]
-									info!(
+								#[cfg(feature = "tracing")]
+								info!(
 										"Well-known name: {} with owner: {} removed from the peer list.",
 										&well_known_name,
 										&old_owner_unique_name
 									);
-								},
+							}
 
-								// Well-known name received a new owner on the bus.
-								(Some(old_owner_unique_name), Some(new_owner_unique_name)) => {
-									if let Ok(()) = peers.update_well_known_owner(&well_known_name, old_owner_unique_name, new_owner_unique_name, &conn).await.inspect_err(|#[allow(unused_variables)] err| {
+							// Well-known name received a new owner on the bus.
+							(Some(old_owner_unique_name), Some(new_owner_unique_name)) => {
+								if let Ok(()) = peers.update_well_known_owner(&well_known_name, old_owner_unique_name, new_owner_unique_name, &conn).await.inspect_err(|#[allow(unused_variables)] err| {
 										#[cfg(feature = "tracing")]
 										warn!("Failed to update well-known name: {} owner from: {} to: {} - {}", &well_known_name, &old_owner_unique_name, &new_owner_unique_name, err);
 									}) {
 										#[cfg(feature = "tracing")]
 										info!("Well-known name: {} updated owner from: {} to: {}", &well_known_name, &old_owner_unique_name, &new_owner_unique_name);
 									};
-								}
 							}
 						}
-					} // End of match on `name`
-				} // End of while loop
+					}
+				} // End of match on `name`
+			} // End of while loop
 
-				#[cfg(feature = "tracing")]
-				tracing::warn!("Peer listener task stopped, clearing peers list.");
-				peers.clear();
-			}, "PeerListenerTask")
-			.detach();
+			#[cfg(feature = "tracing")]
+			tracing::warn!("Peer listener task stopped, clearing peers list.");
+			peers.clear();
+		};
+		#[cfg(feature = "tokio")]
+		if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+			runtime.spawn(listener);
+			return;
+		}
+		zruntime::spawn(listener).detach();
 	}
 
 	/// Clears the list of peers.
@@ -731,7 +741,7 @@ impl P2P for crate::AccessibilityConnection {
 	/// ```rust
 	/// # use tokio_test::block_on;
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_proxies::accessible::AccessibleProxy;
 	/// use atspi_common::ObjectRef;
 	/// use atspi_connection::{P2P, Peer};
@@ -816,8 +826,8 @@ impl P2P for crate::AccessibilityConnection {
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
 
 		AccessibleProxy::builder(&conn)
-			.destination(name)?
-			.path(path)?
+			.destination(name)
+			.path(path)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -871,8 +881,8 @@ impl P2P for crate::AccessibilityConnection {
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
 
 		AccessibleProxy::builder(&conn)
-			.path(ACCESSIBLE_ROOT_PATH)?
-			.destination(name.to_owned())?
+			.path(ACCESSIBLE_ROOT_PATH)
+			.destination(name.to_owned())
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -916,5 +926,32 @@ impl P2P for crate::AccessibilityConnection {
 	/// ```
 	fn get_peer(&self, bus_name: &BusName<'_>) -> Option<Peer> {
 		self.peers.get_peer(bus_name)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use atspi_common::ObjectRef;
+
+	#[test]
+	fn registry_lookups_fall_back_to_the_bus_without_a_peer() {
+		zruntime::block_on(async {
+			let a11y = crate::AccessibilityConnection::new().await.unwrap();
+			let registry = a11y.root_accessible_on_registry().await.unwrap();
+			let name = registry.inner().destination();
+			assert!(a11y.get_peer(name).is_none());
+			let root = a11y.bus_name_as_root_accessible(name).await.unwrap();
+			assert!(root.inner().connection().is_bus());
+
+			let dbus = DBusProxy::new(a11y.connection()).await.unwrap();
+			let owner = dbus.get_name_owner(name.clone()).await.unwrap();
+			let object = ObjectRef::new_owned(owner, registry.inner().path().to_owned());
+			let accessible = a11y.object_as_accessible(&object).await.unwrap();
+			assert!(accessible.inner().connection().is_bus());
+			assert_eq!(accessible.inner().destination().as_str(), object.name_as_str().unwrap());
+			assert_eq!(accessible.inner().path(), object.path());
+			assert_eq!(accessible.get_role().await.unwrap(), root.get_role().await.unwrap());
+		});
 	}
 }

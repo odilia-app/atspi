@@ -88,8 +88,8 @@
 //! let object_path = "/org/a11y/atspi/accessible/root";
 //!
 //! let editable_text = EditableTextProxy::builder(&conn)
-//!     .destination(bus_name)?
-//!     .path(object_path)?
+//!     .destination(bus_name)
+//!     .path(object_path)
 //!     .cache_properties(CacheProperties::No)
 //!     .build()
 //!     .await?;

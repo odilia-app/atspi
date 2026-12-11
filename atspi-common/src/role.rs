@@ -4,7 +4,7 @@ use serde::{
 	Deserialize, Serialize,
 };
 use std::{fmt, iter::FusedIterator};
-use zvariant::Type;
+use zbus::Type;
 
 use crate::AtspiError;
 
@@ -642,18 +642,18 @@ impl Serialize for RoleSet {
 }
 
 impl Type for RoleSet {
-	const SIGNATURE: &'static zvariant::Signature = <Vec<i32> as Type>::SIGNATURE;
+	const SIGNATURE: &'static zbus::Signature = <Vec<i32> as Type>::SIGNATURE;
 }
 
 #[cfg(test)]
 pub mod tests {
 	use super::{Role, RoleSet};
-	use zvariant::serialized::Context;
-	use zvariant::{to_bytes, LE};
+	use zbus::wire::serialized::Context;
+	use zbus::wire::{to_bytes, LE};
 
 	#[test]
 	fn test_serialization_matches_from_impl() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 
 		for role_num in 1..=(Role::LAST_VARIANT as u32) {
 			let from_role = Role::try_from(role_num)
@@ -824,13 +824,13 @@ pub mod tests {
 	#[test]
 	fn test_role_set_serialization_deserialization() {
 		use super::RoleSet;
-		use zvariant::serialized::Data;
+		use zbus::wire::serialized::Data;
 
 		let mut set = RoleSet::empty();
 		set.insert(Role::Alert); // Role::Alert is index 2, bit 2 inside the first i32 element.
 		set.insert(Role::Button); // Role::Button is index 43, bit 11 inside the second i32 element (43 - 32 = 11).
 
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &set).unwrap();
 
 		let expected_bytes = &[
