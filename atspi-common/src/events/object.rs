@@ -316,6 +316,12 @@ mod test_property {
 		"Accessible table row header here!".to_string()
 	);
 	property_subtype_test!(
+		test_prop_table_summary,
+		"accessible-table-summary",
+		Property::TableSummary,
+		"Two columns".to_string()
+	);
+	property_subtype_test!(
 		test_prop_help_text,
 		"accessible-help-text",
 		Property::HelpText,
@@ -1040,6 +1046,16 @@ impl From<&ChildrenChangedEvent> for EventBodyOwned {
 			properties: super::event_body::Properties,
 		}
 	}
+}
+
+#[test]
+fn children_changed_borrows_and_moves_the_same_child_reference() {
+	let child = crate::ObjectRef::from_static_str_unchecked(":1.42", "/child").into();
+	let event = ChildrenChangedEvent { index_in_parent: 7, child, ..Default::default() };
+	let borrowed = EventBodyOwned::from(&event);
+	assert_eq!(borrowed.detail1, 7);
+	assert_eq!(ObjectRefOwned::try_from(borrowed.any_data.clone()).unwrap(), event.child);
+	assert_eq!(borrowed, EventBodyOwned::from(event));
 }
 
 impl From<ChildrenChangedEvent> for EventBody<'_> {
