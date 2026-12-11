@@ -928,3 +928,30 @@ impl P2P for crate::AccessibilityConnection {
 		self.peers.get_peer(bus_name)
 	}
 }
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use atspi_common::ObjectRef;
+
+	#[test]
+	fn registry_lookups_fall_back_to_the_bus_without_a_peer() {
+		zruntime::block_on(async {
+			let a11y = crate::AccessibilityConnection::new().await.unwrap();
+			let registry = a11y.root_accessible_on_registry().await.unwrap();
+			let name = registry.inner().destination();
+			assert!(a11y.get_peer(name).is_none());
+			let root = a11y.bus_name_as_root_accessible(name).await.unwrap();
+			assert!(root.inner().connection().is_bus());
+
+			let dbus = DBusProxy::new(a11y.connection()).await.unwrap();
+			let owner = dbus.get_name_owner(name.clone()).await.unwrap();
+			let object = ObjectRef::new_owned(owner, registry.inner().path().to_owned());
+			let accessible = a11y.object_as_accessible(&object).await.unwrap();
+			assert!(accessible.inner().connection().is_bus());
+			assert_eq!(accessible.inner().destination().as_str(), object.name_as_str().unwrap());
+			assert_eq!(accessible.inner().path(), object.path());
+			assert_eq!(accessible.get_role().await.unwrap(), root.get_role().await.unwrap());
+		});
+	}
+}
