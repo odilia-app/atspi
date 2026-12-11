@@ -66,8 +66,8 @@
 //! let object_path = "/org/a11y/atspi/accessible/root";
 //!
 //! let table = TableProxy::builder(&conn)
-//!     .destination(bus_name)?
-//!     .path(object_path)?
+//!     .destination(bus_name)
+//!     .path(object_path)
 //!     .cache_properties(CacheProperties::No) // Disable property caching
 //!     .build()
 //!     .await?;

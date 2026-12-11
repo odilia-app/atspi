@@ -25,9 +25,7 @@ async fn test_recv_remove_accessible() {
 		let member = "RemoveAccessible";
 
 		zbus::Message::signal(path, iface, member)
-			.expect("Could not create signal")
 			.sender(unique_bus_name.clone())
-			.expect("Could not set sender")
 			.build(&remove_body)
 			.unwrap()
 	};
@@ -83,9 +81,7 @@ async fn test_recv_add_accessible() {
 		let add_body = CacheItem::default();
 
 		zbus::Message::signal(path, iface, member)
-			.expect("could not create signal")
 			.sender(unique_bus_name.clone())
-			.expect("could not set sender")
 			.build(&add_body)
 			.unwrap()
 	};
@@ -145,16 +141,14 @@ async fn test_recv_add_accessible_unmarshalled_body() {
 		let add_body = CacheItem::default();
 
 		Message::signal(path, iface, member)
-			.expect("Could not create Builder for signal")
 			.sender(unique_bus_name.clone())
-			.expect("Could not set sender")
 			.build(&(add_body,)) // One D-Bus argument containing the entire cache item
 			.unwrap()
 	};
 
 	assert_eq!(
 		msg.body().signature(),
-		&zbus_lockstep::signal_body_type_signature!("AddAccessible")
+		&zbus::Signature::structure([zbus_lockstep::signal_body_type_signature!("AddAccessible")])
 	);
 
 	atspi

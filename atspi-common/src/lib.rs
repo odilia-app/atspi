@@ -45,7 +45,7 @@ mod relation_type;
 pub use relation_type::RelationType;
 
 use serde::{Deserialize, Serialize};
-use zvariant::Type;
+use zbus::Type;
 
 pub type Result<T> = std::result::Result<T, AtspiError>;
 
@@ -206,10 +206,10 @@ impl TryFrom<i32> for Politeness {
 mod tests {
 	use super::*;
 	use std::str::FromStr;
+	use zbus::Signature;
 	use zbus_lockstep::{
 		method_args_signature, method_return_signature, signal_body_type_signature,
 	};
-	use zvariant::Signature;
 
 	#[test]
 	fn convert_i32_to_live() {
@@ -270,11 +270,7 @@ mod tests {
 
 	#[test]
 	fn validate_text_selection_signature() {
-		let selection_signature = method_args_signature!(member: "GetTextSelections", interface: "org.a11y.atspi.Document", argument: "selections");
-		let selection_signature_str = selection_signature.to_string();
-		let selection_signature = Signature::from_str(&selection_signature_str.as_str()[1..])
-			.expect("Valid signature pattern");
-		// this signature is written: `a(...)`, where `(...)` is the signature we want to compare against
-		assert_eq!(*<TextSelection as Type>::SIGNATURE, selection_signature);
+		let signature = method_return_signature!(member: "GetTextSelections", interface: "org.a11y.atspi.Document");
+		assert_eq!(<Vec<TextSelection> as Type>::SIGNATURE, &signature);
 	}
 }

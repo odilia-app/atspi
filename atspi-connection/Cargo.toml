@@ -26,7 +26,7 @@ atspi-proxies  = { path = "../atspi-proxies/", version = "0.15.0" }
 futures-lite   = { version = "2.6.0", default-features = false, optional = true }
 tracing        = { optional = true, workspace = true }
 tokio          = { workspace = true, features = ["rt"], optional = true }
-zbus.workspace = true
+zbus           = { workspace = true, features = ["default-rt", "proxy"] }
 zruntime       = { version = "0.2", default-features = false, features = ["runtime", "helper"], optional = true }
 
 [dev-dependencies]

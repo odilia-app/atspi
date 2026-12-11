@@ -1,7 +1,7 @@
 use std::{borrow::Borrow, collections::HashMap, marker::PhantomData};
 
 use serde::{Deserialize, Serialize};
-use zvariant::{Signature, Type};
+use zbus::{Signature, Type};
 
 use crate::{Interface, InterfaceSet, Role, RoleSet, State, StateSet};
 

@@ -19,7 +19,7 @@ use crate::{
 use std::hash::Hash;
 #[cfg(feature = "zbus")]
 use zbus::message::{Body as DbusBody, Header};
-use zvariant::{OwnedValue, Value};
+use zbus::{OwnedVariant, Variant};
 
 const ACCESSIBLE_NAME_PROPERTY_NAME: &str = "accessible-name";
 const ACCESSIBLE_DESCRIPTION_PROPERTY_NAME: &str = "accessible-description";
@@ -104,7 +104,7 @@ pub enum Property {
 	/// The attached help text of the item.
 	HelpText(String),
 	/// Any other attribute not explicitly laid out above.
-	Other((String, OwnedValue)),
+	Other((String, OwnedVariant)),
 }
 
 impl Clone for Property {
@@ -216,27 +216,27 @@ impl TryFrom<EventBody<'_>> for Property {
 	}
 }
 
-impl From<Property> for OwnedValue {
+impl From<Property> for OwnedVariant {
 	fn from(property: Property) -> Self {
 		let value = match property {
-			Property::Name(name) => Value::from(name),
-			Property::Description(description) => Value::from(description),
-			Property::Role(role) => Value::from(role as u32),
-			Property::Parent(parent) => Value::from(parent),
-			Property::TableCaption(table_caption) => Value::from(table_caption),
+			Property::Name(name) => Variant::from(name),
+			Property::Description(description) => Variant::from(description),
+			Property::Role(role) => Variant::from(role as u32),
+			Property::Parent(parent) => Variant::from(parent),
+			Property::TableCaption(table_caption) => Variant::from(table_caption),
 			Property::TableColumnDescription(table_column_description) => {
-				Value::from(table_column_description)
+				Variant::from(table_column_description)
 			}
-			Property::TableColumnHeader(table_column_header) => Value::from(table_column_header),
+			Property::TableColumnHeader(table_column_header) => Variant::from(table_column_header),
 			Property::TableRowDescription(table_row_description) => {
-				Value::from(table_row_description)
+				Variant::from(table_row_description)
 			}
-			Property::TableRowHeader(table_row_header) => Value::from(table_row_header),
-			Property::TableSummary(table_summary) => Value::from(table_summary),
-			Property::HelpText(help_text) => Value::from(help_text),
+			Property::TableRowHeader(table_row_header) => Variant::from(table_row_header),
+			Property::TableSummary(table_summary) => Variant::from(table_summary),
+			Property::HelpText(help_text) => Variant::from(help_text),
 			Property::Other((_, value)) => value.into(),
 		};
-		value.try_into().expect("Should succeed as there are no borrowed file descriptors involved that could, potentially, exceed the open file limit when converted to OwnedValue")
+		value.try_into().expect("Should succeed as there are no borrowed file descriptors involved that could, potentially, exceed the open file limit when converted to OwnedVariant")
 	}
 }
 
@@ -608,7 +608,7 @@ impl MessageConversion<'_> for PropertyChangeEvent {
 	type Body<'b> = EventBody<'b>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		let property: String = body.take_kind();
 		let value: Property = body.try_into()?;
 		Ok(Self { item: item.into(), property, value })
@@ -655,7 +655,7 @@ impl MessageConversion<'_> for StateChangedEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let body: Self::Body<'_> = body.deserialize_unchecked()?;
+		let body: Self::Body<'_> = body.deserialize_ignore_signature()?;
 		Ok(Self { item: item.into(), state: body.kind().into(), enabled: body.detail1() > 0 })
 	}
 
@@ -684,7 +684,7 @@ impl MessageConversion<'_> for ChildrenChangedEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self {
 			item: item.into(),
 			operation: body.kind().parse()?,
@@ -741,7 +741,7 @@ impl MessageConversion<'_> for ActiveDescendantChangedEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self { item: item.into(), descendant: body.take_any_data().try_into()? })
 	}
 
@@ -769,7 +769,7 @@ impl MessageConversion<'_> for AnnouncementEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self {
 			item: item.into(),
 			text: body
@@ -876,7 +876,7 @@ impl MessageConversion<'_> for TextChangedEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self {
 			item: item.into(),
 			operation: body.kind().parse()?,
@@ -918,7 +918,7 @@ impl MessageConversion<'_> for TextCaretMovedEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self { item: item.into(), position: body.detail1() })
 	}
 
@@ -1014,12 +1014,12 @@ impl From<ChildrenChangedEvent> for EventBodyOwned {
 			kind: event.operation.to_string(),
 			detail1: event.index_in_parent,
 
-			// `OwnedValue` is constructed from the `crate::ObjectRef`
-			// Only way to fail is to convert a `Fd` into an `OwnedValue`.
+			// `OwnedVariant` is constructed from the `crate::ObjectRef`
+			// Only way to fail is to convert a `Fd` into an `OwnedVariant`.
 			// Therefore, this is safe.
-			any_data: Value::from(event.child)
+			any_data: Variant::from(event.child)
 				.try_into()
-				.expect("Failed to convert child to OwnedValue"),
+				.expect("Failed to convert child to OwnedVariant"),
 			..Default::default()
 		}
 	}
@@ -1031,12 +1031,12 @@ impl From<&ChildrenChangedEvent> for EventBodyOwned {
 			kind: event.operation.to_string(),
 			detail1: event.index_in_parent,
 			detail2: i32::default(),
-			// `OwnedValue` is constructed from the `crate::ObjectRef`
-			// Only path to fail is to convert a `Fd` into an `OwnedValue`.
+			// `OwnedVariant` is constructed from the `crate::ObjectRef`
+			// Only path to fail is to convert a `Fd` into an `OwnedVariant`.
 			// Therefore, this is safe.
-			any_data: Value::from(event.child.clone())
+			any_data: Variant::from(event.child.clone())
 				.try_into()
-				.expect("ObjectRef should convert to OwnedValue without error"),
+				.expect("ObjectRef should convert to OwnedVariant without error"),
 			properties: super::event_body::Properties,
 		}
 	}
@@ -1073,12 +1073,12 @@ impl_event_properties!(ActiveDescendantChangedEvent);
 impl From<ActiveDescendantChangedEvent> for EventBodyOwned {
 	fn from(event: ActiveDescendantChangedEvent) -> Self {
 		EventBodyOwned {
-			// `OwnedValue` is constructed from the `crate::ObjectRef`
-			// Only way to fail is to convert a Fd into an `OwnedValue`.
+			// `OwnedVariant` is constructed from the `crate::ObjectRef`
+			// Only way to fail is to convert a Fd into an `OwnedVariant`.
 			// Therefore, this is safe.
-			any_data: Value::from(event.descendant)
+			any_data: Variant::from(event.descendant)
 				.try_to_owned()
-				.expect("Failed to convert descendant to OwnedValue"),
+				.expect("Failed to convert descendant to OwnedVariant"),
 			..Default::default()
 		}
 	}
@@ -1092,11 +1092,11 @@ impl From<AnnouncementEvent> for EventBodyOwned {
 	fn from(event: AnnouncementEvent) -> Self {
 		EventBodyOwned {
 			detail1: event.live as i32,
-			// `OwnedValue` is constructed from `String`
+			// `OwnedVariant` is constructed from `String`
 			// Therefore, this is safe.
-			any_data: Value::from(event.text)
+			any_data: Variant::from(event.text)
 				.try_to_owned()
-				.expect("Failed to convert text to OwnedValue"),
+				.expect("Failed to convert text to OwnedVariant"),
 			..Default::default()
 		}
 	}
@@ -1171,11 +1171,11 @@ impl From<TextChangedEvent> for EventBodyOwned {
 			kind: event.operation.to_string(),
 			detail1: event.start_pos,
 			detail2: event.length,
-			// `OwnedValue` is constructed from a `String`
+			// `OwnedVariant` is constructed from a `String`
 			// Therefore, this is safe.
-			any_data: Value::from(event.text)
+			any_data: Variant::from(event.text)
 				.try_to_owned()
-				.expect("Failed to convert child to OwnedValue"),
+				.expect("Failed to convert child to OwnedVariant"),
 			..Default::default()
 		}
 	}

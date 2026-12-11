@@ -3,12 +3,12 @@
 
 use crate::{object_ref::ObjectRefOwned, InterfaceSet, ObjectRef, Role, StateSet};
 use serde::{Deserialize, Serialize};
-use zvariant::Type;
+use zbus::Type;
 
 /// The item type provided by `Cache:Add` signals
 #[allow(clippy::module_name_repetitions)]
 #[derive(Clone, Debug, Serialize, Deserialize, Type, PartialEq, Eq, Hash)]
-#[cfg_attr(test, zbus_lockstep_macros::validate(signal: "AddAccessible"))]
+#[cfg_attr(test, zbus_lockstep::validate(signal: "AddAccessible"))]
 pub struct CacheItem {
 	/// The accessible object (within the application)   (so)
 	pub object: ObjectRefOwned,
@@ -116,6 +116,6 @@ fn zvariant_type_signature_of_legacy_cache_item() {
 	use std::str::FromStr;
 	assert_eq!(
 		*<LegacyCacheItem as Type>::SIGNATURE,
-		zbus::zvariant::Signature::from_str("((so)(so)(so)a(so)assusau)").unwrap()
+		zbus::Signature::from_str("((so)(so)(so)a(so)assusau)").unwrap()
 	);
 }

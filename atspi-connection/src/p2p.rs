@@ -1,7 +1,7 @@
 //! Extends the `AccessibilityConnection` with P2P capabilities.
 //!
 //! The peer listener runs on Tokio when a Tokio runtime is active and the
-//! feature is enabled. Otherwise it uses zruntime.
+//! feature is enabled. Otherwise it uses the default zbus runtime, zruntime.
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
@@ -19,8 +19,7 @@ use zbus::{
 		BusName, OwnedBusName, OwnedUniqueName, OwnedWellKnownName, UniqueName, WellKnownName,
 	},
 	proxy::{CacheProperties, Defaults},
-	zvariant::ObjectPath,
-	Address,
+	Address, ObjectPath,
 };
 
 #[cfg(feature = "tracing")]
@@ -123,7 +122,7 @@ impl Peer {
 			}
 		};
 
-		let p2p_connection = Builder::address(socket_address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(socket_address.clone()).p2p().build().await?;
 
 		Ok(Peer { unique_name, well_known_name, socket_address, p2p_connection })
 	}
@@ -164,7 +163,7 @@ impl Peer {
 		// Get the application proxy for the bus name
 		// ApplicationProxy has a valid default path.
 		let application_proxy = ApplicationProxy::builder(conn)
-			.destination(&bus_name)?
+			.destination(&bus_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -183,8 +182,8 @@ impl Peer {
 		path: &ObjectPath<'_>,
 	) -> AtspiResult<atspi_proxies::proxy_ext::Proxies<'_>> {
 		let accessible_proxy = AccessibleProxy::builder(&self.p2p_connection)
-			.path(path.to_owned())?
-			.destination(&self.unique_name)?
+			.path(path.to_owned())
+			.destination(&self.unique_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -199,8 +198,8 @@ impl Peer {
 	pub async fn as_root_accessible_proxy(&self) -> AtspiResult<AccessibleProxy<'_>> {
 		let bus_name = self.unique_name.as_ref();
 		AccessibleProxy::builder(&self.p2p_connection)
-			.path(ACCESSIBLE_ROOT_PATH)?
-			.destination(bus_name)?
+			.path(ACCESSIBLE_ROOT_PATH)
+			.destination(bus_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -218,8 +217,8 @@ impl Peer {
 		let path = obj.path();
 		let bus_name = self.unique_name.as_ref();
 		AccessibleProxy::builder(&self.p2p_connection)
-			.path(path)?
-			.destination(bus_name)?
+			.path(path)
+			.destination(bus_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -247,7 +246,7 @@ impl BusNameExt for BusName<'_> {
 	async fn get_p2p_address(&self, conn: &zbus::Connection) -> AtspiResult<Address> {
 		// This relies on the default path for `ApplicationProxy`.
 		let application_proxy = application::ApplicationProxy::builder(conn)
-			.destination(self)?
+			.destination(self)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -289,8 +288,8 @@ impl Peers {
 			.as_ref()
 			.expect("RegistryProxy `default_destination` is not set");
 		let reg_accessible = AccessibleProxy::builder(conn)
-			.path(ACCESSIBLE_ROOT_PATH)?
-			.destination(registry_well_known_name)?
+			.path(ACCESSIBLE_ROOT_PATH)
+			.destination(registry_well_known_name)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await?;
@@ -444,7 +443,7 @@ impl Peers {
 	) -> AtspiResult<()> {
 		let bus_name = BusName::Unique(unique_name.as_ref());
 		let address = bus_name.get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(address.clone()).p2p().build().await?;
 
 		let unique_name = OwnedUniqueName::from(unique_name.clone());
 
@@ -471,7 +470,7 @@ impl Peers {
 	) -> AtspiResult<()> {
 		let bus_name = BusName::WellKnown(well_known_name.clone());
 		let address = bus_name.get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(address.clone()).p2p().build().await?;
 
 		let well_known_name = OwnedWellKnownName::from(well_known_name.clone());
 		let unique_name = OwnedUniqueName::from(name_owner.clone());
@@ -507,7 +506,7 @@ impl Peers {
 		conn: &zbus::Connection,
 	) -> AtspiResult<()> {
 		let socket_address = BusName::from(new_name_owner.clone()).get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(socket_address.clone())?.p2p().build().await?;
+		let p2p_connection = Builder::address(socket_address.clone()).p2p().build().await?;
 
 		let well_known_name = Some(OwnedWellKnownName::from(well_known_name.clone()));
 		let old_name_owner = OwnedUniqueName::from(old_name_owner.clone());
@@ -590,7 +589,7 @@ impl Peers {
 
 				match name {
 					BusName::Unique(unique_name) => {
-						// `zvariant::Optional` has deref target `Option`.
+						// `zbus::Optional` has deref target `Option`.
 						match (&*old, &*new) {
 							// Application appeared on the bus.
 							(None, Some(new_owner)) => {
@@ -728,7 +727,7 @@ impl P2P for crate::AccessibilityConnection {
 	/// ```rust
 	/// # use tokio_test::block_on;
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_proxies::accessible::AccessibleProxy;
 	/// use atspi_common::ObjectRef;
 	/// use atspi_connection::{P2P, Peer};
@@ -813,8 +812,8 @@ impl P2P for crate::AccessibilityConnection {
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
 
 		AccessibleProxy::builder(&conn)
-			.destination(name)?
-			.path(path)?
+			.destination(name)
+			.path(path)
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await
@@ -868,8 +867,8 @@ impl P2P for crate::AccessibilityConnection {
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
 
 		AccessibleProxy::builder(&conn)
-			.path(ACCESSIBLE_ROOT_PATH)?
-			.destination(name.to_owned())?
+			.path(ACCESSIBLE_ROOT_PATH)
+			.destination(name.to_owned())
 			.cache_properties(CacheProperties::No)
 			.build()
 			.await

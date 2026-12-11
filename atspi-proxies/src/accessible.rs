@@ -89,8 +89,8 @@
 //! let object_path = "/org/a11y/atspi/accesible/root";
 //!
 //! let accessible = AccessibleProxy::builder(&conn)
-//!     .destination(bus_name)?
-//!     .path(object_path)?
+//!     .destination(bus_name)
+//!     .path(object_path)
 //!     .cache_properties(CacheProperties::No)
 //!     .build()
 //!     .await?;
@@ -392,8 +392,8 @@ impl ObjectRefExt for ObjectRefOwned {
 		let path = self.path();
 
 		AccessibleProxy::builder(conn)
-			.destination(name)?
-			.path(path)?
+			.destination(name)
+			.path(path)
 			.cache_properties(zbus::proxy::CacheProperties::No)
 			.build()
 			.await
@@ -414,8 +414,8 @@ impl ObjectRefExt for ObjectRefOwned {
 		let path = self.path();
 
 		AccessibleProxy::builder(conn)
-			.destination(name)?
-			.path(path)?
+			.destination(name)
+			.path(path)
 			.cache_properties(zbus::proxy::CacheProperties::No)
 			.build()
 			.await
