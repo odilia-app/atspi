@@ -172,7 +172,7 @@ where
 	/// - [`type@AtspiError::SignatureMatch`] if the signatures do not match
 	fn validate_body(msg: &zbus::Message) -> Result<(), AtspiError> {
 		let body = msg.body();
-		let body_signature = body.signature();
+		let body_signature = super::event_body_signature(body.signature());
 
 		let expected_signature = B::SIGNATURE;
 		if body_signature != expected_signature {

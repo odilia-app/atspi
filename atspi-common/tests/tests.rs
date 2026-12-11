@@ -148,7 +148,7 @@ async fn test_recv_add_accessible_unmarshalled_body() {
 			.expect("Could not create Builder for signal")
 			.sender(unique_bus_name.clone())
 			.expect("Could not set sender")
-			.build(&(add_body)) // <--- Note the unmarshalled body
+			.build(&(add_body,)) // One D-Bus argument containing the entire cache item
 			.unwrap()
 	};
 

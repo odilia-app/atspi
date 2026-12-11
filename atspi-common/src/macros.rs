@@ -316,7 +316,7 @@ macro_rules! impl_from_dbus_message {
 				let item = ObjectRef::try_from(&hdr)?;
 
 				let body = msg.body();
-				let signature = body.signature();
+				let signature = crate::events::event_body_signature(body.signature());
 
 				if signature == EventBody::SIGNATURE || signature == EventBodyQtBorrowed::SIGNATURE {
 					Ok(Self::from_message_unchecked_parts(item, body)?)
@@ -946,7 +946,7 @@ macro_rules! impl_msg_conversion_ext_for_target_type_with_specified_body_type {
 ///
 ///         let item = ObjectRefOwned::try_from(header)?;
 ///         let msg_body = msg.body();
-///         let signature = msg_body.signature();
+///         let signature = crate::events::event_body_signature(msg_body.signature());
 ///
 ///         if signature == crate::events::EventBodyOwned::SIGNATURE
 ///             || signature == crate::events::EventBodyQtOwned::SIGNATURE
@@ -975,7 +975,7 @@ macro_rules! impl_msg_conversion_ext_for_target_type {
 
 				let item = ObjectRefOwned::try_from(header)?;
 				let msg_body = msg.body();
-				let signature = msg_body.signature();
+				let signature = crate::events::event_body_signature(msg_body.signature());
 
 				if signature == crate::events::EventBodyOwned::SIGNATURE
 					|| signature == crate::events::EventBodyQtOwned::SIGNATURE

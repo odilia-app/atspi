@@ -1292,7 +1292,7 @@ impl EventWrapperMessageConversion for CacheEvents {
 		match member.as_str() {
 			AddAccessibleEvent::DBUS_MEMBER => {
 				let body = msg.body();
-				let sig = body.signature();
+				let sig = super::event_body_signature(body.signature());
 				if sig == CacheItem::SIGNATURE {
 					Ok(CacheEvents::Add(AddAccessibleEvent::from_message_unchecked(msg, hdr)?))
 				} else if sig == LegacyCacheItem::SIGNATURE {
