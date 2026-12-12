@@ -249,10 +249,12 @@ dependencies = [
 name = "atspi-connection"
 version = "0.15.0"
 dependencies = [
+ "async-io",
  "atspi-common",
  "atspi-proxies",
  "enumflags2",
  "futures-lite",
+ "tokio",
  "tokio-test",
  "tracing",
  "zbus",
