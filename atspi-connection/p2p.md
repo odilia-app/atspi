@@ -8,8 +8,7 @@ The `Application` interface offers `GetApplicationBusAddress` which returns a bu
 
 ## `AccessibilityConnection`
 
-To avoid querying each object whether their bus name supports P2P, `AccessibilityConnection` keeps a list of all accessible applications on the bus that support P2P and continuously updates it.
-`AccessibilityConnection` is always in scope when performing operations on the accessibility bus, therefore it is the perfect place to keep the list of peers.
+`AccessibilityConnection` discovers an application's direct P2P address lazily on its first P2P-aware lookup, rather than probing every application during connection construction. Ready direct connections are reused by unique bus name, concurrent lookups for the same owner share one discovery attempt, and normal P2P unavailability transparently falls back to the shared accessibility bus.
 
 In practice, if you want to perform a method call on an `ObjectRef`, just get the `AccessibleProxy` for that object with `object_as_accessible`:
 
@@ -22,14 +21,13 @@ let name = obj_ap.name().await?;
 
 For `atspi` users who do not perform method calls or query properties, P2P is gated behind the "p2p" feature. Those users will need to opt out of default features.
 
-The feature "p2p" is enabled by default and if enabled, the `AccessibilityConnection` gains a list of applications that support P2P communication on initialization.
-Initialization of an `AccessibilityConnection` will also spawn a task to continuously listen for new applications entering or leaving the bus. It does so by listening for the `NameOwnerChanged` event emitted by the D-Bus daemon.
+The feature "p2p" is enabled by default. Initialization does not enumerate applications or open direct connections; it only subscribes to D-Bus `NameOwnerChanged` signals so cached peer state is invalidated when an application disconnects from the bus. Ownership signals never trigger remote calls or peer discovery.
 
-If users opt out, no list of `Peer`s will be kept and atspi will not listen for updates.
+If users opt out, no peer discovery state is kept and atspi will not listen for ownership updates.
 
 ## traits `P2P` and `Peer`
 
-As stated before, a list of `Peer`s is kept by the `AccessibilityConnection`.
+Discovered peers are cached by `AccessibilityConnection` per unique bus owner. Capability probing and direct connection setup share a bounded discovery deadline (1 second); unsupported applications remain cached until they disconnect, while transient failures use bounded per-owner backoff before retrying.
 
 The `Peer` struct can be considered a handle to individual peers that do support P2P and allows:
 
@@ -37,11 +35,17 @@ The `Peer` struct can be considered a handle to individual peers that do support
 - getting an `AccessibleProxy` for the root object
 - getting a `ProxyExt::Proxies` object to conveniently get any proxy that object supports
 
-The P2P trait offers the higher level API and is implemented for `AccessibilityConnection` and allows:
+The `P2P` trait offers the higher level API and is implemented for `AccessibilityConnection` and allows:
 
-- getting a peer by bus name
+- getting or lazily discovering a peer by bus name (`get_peer(&name).await?`)
+- taking a detached `Vec<Peer>` snapshot of currently ready peers (`peers()`)
 - getting an `AccessibleProxy` for the root object by bus name - may or may not support P2P
 - getting an `AccessibleProxy` for any `ObjectRef` - may or may not support P2P
+
+### Migrating from eager peer storage
+
+- `P2P::get_peer` is now async and returns `AtspiResult<Option<Peer>>` (`connection.get_peer(&name).await?`).
+- `P2P::peers` now returns an owned `Vec<Peer>` snapshot instead of `Arc<Mutex<Vec<Peer>>>`.
 
 ## `p2p_tree` example
 

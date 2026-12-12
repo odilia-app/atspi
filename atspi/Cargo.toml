@@ -20,7 +20,7 @@ wrappers   = ["atspi-common/wrappers", "atspi-connection?/wrappers"]
 proxies    = ["dep:atspi-proxies"]
 connection = ["dep:atspi-connection"]
 p2p        = ["atspi-connection/p2p"]
-tokio      = ["zbus/tokio"]
+tokio      = ["zbus/tokio", "atspi-connection?/tokio"]
 tracing    = ["atspi-connection/tracing"]
 x11-legacy = ["atspi-proxies/x11-legacy"]
 

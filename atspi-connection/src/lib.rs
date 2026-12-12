@@ -78,14 +78,7 @@ impl AccessibilityConnection {
 		tracing::debug!(address = %a11y_bus_addr, "Got a11y bus address");
 		let addr: Address = a11y_bus_addr.parse()?;
 
-		let accessibility_conn = Self::from_address(addr).await?;
-
-		#[cfg(feature = "p2p")]
-		accessibility_conn
-			.peers
-			.spawn_peer_listener_task(accessibility_conn.connection());
-
-		Ok(accessibility_conn)
+		Self::from_address(addr).await
 	}
 
 	/// Returns an [`AccessibilityConnection`], a wrapper for the [`RegistryProxy`]; a handle for the registry provider
@@ -99,7 +92,8 @@ impl AccessibilityConnection {
 	///
 	/// # Errors
 	///
-	/// `RegistryProxy` is configured with invalid path, interface or destination
+	/// Returns an error if the bus connection, [`RegistryProxy`], [`DBusProxy`], or
+	/// P2P `NameOwnerChanged` listener subscription cannot be established.
 	pub async fn from_address(bus_addr: Address) -> AtspiResult<Self> {
 		#[cfg(feature = "tracing")]
 		tracing::info!("Connecting to a11y bus");
@@ -116,9 +110,11 @@ impl AccessibilityConnection {
 		return Ok(Self { registry, dbus_proxy });
 
 		#[cfg(feature = "p2p")]
-		let peers = Peers::initialize_peers(&bus).await?;
-		#[cfg(feature = "p2p")]
-		return Ok(Self { registry, dbus_proxy, peers });
+		{
+			let peers = Peers::default();
+			peers.spawn_listener(&dbus_proxy).await?;
+			Ok(Self { registry, dbus_proxy, peers })
+		}
 	}
 
 	/// Stream yielding all `Event` types.

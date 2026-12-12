@@ -1,13 +1,9 @@
 use atspi::{
 	connection::{AccessibilityConnection, Peer, P2P},
-	proxy::accessible::ObjectRefExt,
 	zbus::names::OwnedBusName,
 };
-use std::{
-	sync::{Arc, Mutex},
-	time::Duration,
-};
-use tracing::{info, warn};
+use std::time::Duration;
+use tracing::info;
 use tracing_subscriber::fmt;
 
 const CHILD_NAME: &str = "gedit";
@@ -37,8 +33,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 		.await
 		.expect("Failed to create accessibility connection");
 
-	let peers = a11y.peers();
-
 	info!("CI(p2p): Launching child process \"{CHILD_NAME}\"");
 	let mut child_process = launch_child(CHILD_NAME, None, VERBOSITY);
 
@@ -55,7 +49,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 		}
 	}
 
-	print_peers(peers.clone(), &mapping).await;
+	print_peers(&a11y.peers(), &mapping);
 
 	// Assert that the second app is part of the mapping
 	assert!(
@@ -87,7 +81,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 		}
 	}
 
-	print_peers(peers, &mapping).await;
+	print_peers(&a11y.peers(), &mapping);
 
 	// Assert that the app is no longer part of the mapping
 	assert!(
@@ -105,20 +99,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 	Ok(())
 }
 
-async fn print_peers(peers: Arc<Mutex<Vec<Peer>>>, mapping: &[(OwnedBusName, String)]) {
+fn print_peers(peers: &[Peer], mapping: &[(OwnedBusName, String)]) {
 	info!("CI(p2p): Printing peers...");
 
-	let peers_locked = match peers.lock() {
-		Ok(peers_locked) => peers_locked,
-		Err(e) => {
-			warn!("Failed to lock peers: {}", e);
-			return;
-		}
-	};
-	let total_peers = peers_locked.len();
+	let total_peers = peers.len();
 
 	// The take iterator adaptor will take max. N elements from left to right, so we reverse the iterator first
-	let last_peers: Vec<&Peer> = peers_locked.iter().rev().take(3).collect();
+	let last_peers: Vec<&Peer> = peers.iter().rev().take(3).collect();
 
 	// If there are more than 3 peers, indicate there are more
 	if total_peers > 3 {
@@ -156,8 +143,6 @@ async fn print_peers(peers: Arc<Mutex<Vec<Peer>>>, mapping: &[(OwnedBusName, Str
 async fn bus_names_to_human_readable(
 	a11y: &AccessibilityConnection,
 ) -> Vec<(OwnedBusName, String)> {
-	let conn = a11y.connection();
-
 	let registry_accessible = a11y
 		.root_accessible_on_registry()
 		.await
@@ -173,8 +158,8 @@ async fn bus_names_to_human_readable(
 		Vec::with_capacity(children.len());
 
 	for child in children {
-		let ap = child
-			.as_accessible_proxy(conn)
+		let ap = a11y
+			.object_as_accessible(&child)
 			.await
 			.expect("Failed to get accessible proxy");
 
