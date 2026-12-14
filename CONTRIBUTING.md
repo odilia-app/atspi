@@ -30,7 +30,9 @@ cargo hack --feature-powerset --workspace clippy --benches --examples --tests --
 cargo test --workspace --no-default-features
 cargo test --workspace --no-default-features --features=tokio
 cargo doc --workspace --no-deps --document-private-items
-cargo deny check
+cargo deny check licenses
+cargo deny check advisories
+cargo deny check sources
 cargo machete
 typos
 ```
@@ -39,6 +41,7 @@ Notes:
 
 * Many tests need a running AT-SPI/D-Bus session bus, so run them on Linux, for example under `dbus-run-session`.
 * CI uses nightly Clippy and warnings are errors.
+* `cargo deny check advisories` can fail because of advisories that already exist on `main`. If it reports nothing new from your change, mention that in the PR description instead of fixing it there.
 * Rust files are indented with tabs (see [`rustfmt.toml`](rustfmt.toml)).
 * The minimum supported Rust version is `rust-version` in the workspace [`Cargo.toml`](Cargo.toml). Do not use newer language or library features without raising it in your PR.
 * Changes to public API are checked with `cargo semver-checks`. Mark breaking changes (see below).
