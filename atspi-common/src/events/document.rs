@@ -73,7 +73,7 @@ impl_member_interface_registry_string_and_match_rule_for_event!(
 	"Reload",
 	"org.a11y.atspi.Event.Document",
 	"document:reload",
-	"type='signal',interface='org.a11y.atspi.Event.Document',member='LoadStopped'"
+	"type='signal',interface='org.a11y.atspi.Event.Document',member='Reload'"
 );
 
 impl_member_interface_registry_string_and_match_rule_for_event!(
