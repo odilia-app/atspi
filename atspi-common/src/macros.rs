@@ -865,6 +865,15 @@ macro_rules! event_test_cases {
 			assert_eq!(specific_event.sender(), generic_event.sender(), "Senders do not match. hint: {hint}");
 			}
 
+			#[test]
+			fn match_rule_selects_own_signal() {
+				let event = <$ufet>::default();
+				assert_eq!(
+					event.match_rule(),
+					format!("type='signal',interface='{}',member='{}'", event.interface(), event.member()),
+				);
+			}
+
 			zbus_message_test_case!($ufet, $qt);
       event_has_matching_xml_definition!($ufet);
 			generic_event_test_case!($ufet);
