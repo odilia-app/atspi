@@ -25,3 +25,16 @@ pub use traits::{
 };
 #[cfg(feature = "zbus")]
 pub use traits::{MessageConversion, MessageConversionExt};
+
+/// AT-SPI senders use both a list of fields and a single structure containing
+/// those fields. zbus 6 preserves this distinction in the message header.
+#[cfg(feature = "zbus")]
+fn event_body_signature(signature: &zbus::Signature) -> &zbus::Signature {
+	if let zbus::Signature::Structure(fields) = signature {
+		let mut args = fields.iter();
+		if let (Some(inner @ zbus::Signature::Structure(_)), None) = (args.next(), args.next()) {
+			return inner;
+		}
+	}
+	signature
+}

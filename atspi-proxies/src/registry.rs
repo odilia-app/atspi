@@ -236,8 +236,8 @@ impl RegistryProxy<'_> {
 		// `Properties` impl is incomplete. Mirrors
 		// `AccessibilityConnection::root_accessible_on_registry`.
 		let root_accessible = AccessibleProxy::builder(conn)
-			.destination(inner.destination().clone())?
-			.path(atspi_common::ACCESSIBLE_ROOT_PATH)?
+			.destination(inner.destination().clone())
+			.path(atspi_common::ACCESSIBLE_ROOT_PATH)
 			.cache_properties(zbus::proxy::CacheProperties::No)
 			.build()
 			.await?;

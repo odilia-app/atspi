@@ -77,7 +77,7 @@
 //! let bus_name = ":1.1001";
 //!
 //! let application = ApplicationProxy::builder(&conn)
-//!     .destination(bus_name)?
+//!     .destination(bus_name)
 //!     // No path is specified; the default root path is used automatically
 //!     .cache_properties(CacheProperties::No)
 //!     .build()

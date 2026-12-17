@@ -187,7 +187,7 @@ impl MessageConversion<'_> for PropertyChangeEvent {
 	type Body<'a> = EventBody<'a>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let mut body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let mut body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self { item: item.into(), property: body.take_kind() })
 	}
 

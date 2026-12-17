@@ -8,8 +8,8 @@ use crate::{error::AtspiError, events::MessageConversion, EventProperties};
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "zbus")]
 use zbus::message::{Body as DbusBody, Header};
-use zbus_names::{OwnedUniqueName, UniqueName};
-use zvariant::Type;
+use zbus::names::{OwnedUniqueName, UniqueName};
+use zbus::Type;
 
 use crate::{
 	events::{DBusInterface, DBusMatchRule, DBusMember, RegistryEventString},
@@ -46,7 +46,7 @@ impl MessageConversion<'_> for EventListenerDeregisteredEvent {
 	type Body<'a> = EventListeners;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let deregistered_event = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let deregistered_event = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self { item: item.into(), deregistered_event })
 	}
 
@@ -86,7 +86,7 @@ impl MessageConversion<'_> for EventListenerRegisteredEvent {
 		item: ObjectRef,
 		registered_event: DbusBody,
 	) -> Result<Self, AtspiError> {
-		let registered_event = registered_event.deserialize_unchecked()?;
+		let registered_event = registered_event.deserialize_ignore_signature()?;
 		Ok(Self { item: item.into(), registered_event })
 	}
 
@@ -119,11 +119,11 @@ impl_member_interface_registry_string_and_match_rule_for_event!(
 
 /// Signal type emitted by `EventListenerRegistered` and `EventListenerDeregistered` signals,
 /// which belong to the `Registry` interface, implemented by the registry-daemon.
-#[cfg_attr(test, zbus_lockstep_macros::validate(signal: "EventListenerRegistered"))]
+#[cfg_attr(test, zbus_lockstep::validate(signal: "EventListenerRegistered"))]
 #[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq, Eq, Hash)]
 pub struct EventListeners {
 	pub bus_name: OwnedUniqueName,
-	// TODO: `path` should be a `zvariant::ObjectPath` but that requires changing the signature with an attribute
+	// TODO: `path` should be a `zbus::ObjectPath` but that requires changing the signature with an attribute
 	// and `Serialize`/`Deserialize` impls.
 	pub path: String,
 }
@@ -205,7 +205,7 @@ pub mod socket {
 			item: ObjectRef<'_>,
 			body: DbusBody,
 		) -> Result<Self, AtspiError> {
-			let socket = body.deserialize_unchecked::<Self::Body<'_>>()?;
+			let socket = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 			Ok(Self { item: item.into(), socket: socket.into() })
 		}
 

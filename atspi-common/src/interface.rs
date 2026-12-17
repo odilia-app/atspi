@@ -10,7 +10,7 @@ use serde::{
 	Deserialize, Serialize,
 };
 use std::fmt;
-use zvariant::{Signature, Type};
+use zbus::{Signature, Type};
 
 /// AT-SPI interfaces an accessible object can implement.
 #[bitflags]
@@ -229,19 +229,19 @@ impl std::ops::BitOr for InterfaceSet {
 #[cfg(test)]
 mod tests {
 	use super::{Interface, InterfaceSet};
-	use zvariant::serialized::Data;
-	use zvariant::{serialized::Context, to_bytes, LE};
+	use zbus::wire::serialized::Data;
+	use zbus::wire::{serialized::Context, to_bytes, LE};
 
 	#[test]
 	fn serialize_empty_interface_set() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &InterfaceSet::empty()).unwrap();
 		assert_eq!(encoded.bytes(), &[0, 0, 0, 0]);
 	}
 
 	#[test]
 	fn deserialize_empty_interface_set() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &InterfaceSet::empty()).unwrap();
 		let (decoded, _) = encoded.deserialize::<InterfaceSet>().unwrap();
 		assert_eq!(decoded, InterfaceSet::empty());
@@ -249,7 +249,7 @@ mod tests {
 
 	#[test]
 	fn serialize_interface_set_accessible() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &InterfaceSet::new(Interface::Accessible)).unwrap();
 		assert_eq!(
 			encoded.bytes(),
@@ -262,7 +262,7 @@ mod tests {
 
 	#[test]
 	fn deserialize_interface_set_accessible() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let data = Data::new::<&[u8]>(
 			&[
 				30, 0, 0, 0, 25, 0, 0, 0, 111, 114, 103, 46, 97, 49, 49, 121, 46, 97, 116, 115,
@@ -277,7 +277,7 @@ mod tests {
 
 	#[test]
 	fn can_handle_multiple_interfaces() {
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let object =
 			InterfaceSet::new(Interface::Accessible | Interface::Action | Interface::Component);
 		let encoded = to_bytes(ctxt, &object).unwrap();
