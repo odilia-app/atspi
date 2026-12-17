@@ -503,8 +503,8 @@ impl Peers {
 		let mut peers = self.peers.lock().expect("lock already held by current thread");
 		let owned_well_known_name = OwnedWellKnownName::from(well_known_name.clone());
 		peers.retain(|peer| {
-			(peer.well_known_name() != Some(&owned_well_known_name))
-				&& peer.unique_name() == name_owner
+			!(peer.well_known_name() == Some(&owned_well_known_name)
+				&& peer.unique_name() == name_owner)
 		});
 	}
 
@@ -916,5 +916,63 @@ impl P2P for crate::AccessibilityConnection {
 	/// ```
 	fn get_peer(&self, bus_name: &BusName<'_>) -> Option<Peer> {
 		self.peers.get_peer(bus_name)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use zbus::{connection::socket::Channel, Guid};
+
+	async fn in_memory_connection() -> zbus::Connection {
+		let (channel, _other_end) = Channel::pair();
+		Builder::authenticated_socket(channel, Guid::generate())
+			.unwrap()
+			.p2p()
+			.build()
+			.await
+			.unwrap()
+	}
+
+	fn peer(
+		unique_name: &'static str,
+		well_known_name: Option<&'static str>,
+		conn: &zbus::Connection,
+	) -> Peer {
+		Peer {
+			unique_name: UniqueName::from_static_str_unchecked(unique_name).into(),
+			well_known_name: well_known_name
+				.map(|name| WellKnownName::from_static_str_unchecked(name).into()),
+			socket_address: Address::try_from("unix:path=/tmp/atspi-test").unwrap(),
+			p2p_connection: conn.clone(),
+		}
+	}
+
+	#[test]
+	fn remove_well_known_only_removes_that_peer() {
+		tokio_test::block_on(async {
+			let conn = in_memory_connection().await;
+			let peers = Peers {
+				peers: Arc::new(Mutex::new(vec![
+					peer(":1.1", None, &conn),
+					peer(":1.2", Some("org.example.Leaving"), &conn),
+					peer(":1.3", Some("org.example.Staying"), &conn),
+				])),
+			};
+
+			peers.remove_well_known(
+				&WellKnownName::from_static_str_unchecked("org.example.Leaving"),
+				&UniqueName::from_static_str_unchecked(":1.2"),
+			);
+
+			let remaining: Vec<String> = peers
+				.peers
+				.lock()
+				.unwrap()
+				.iter()
+				.map(|peer| peer.unique_name().to_string())
+				.collect();
+			assert_eq!(remaining, [":1.1", ":1.3"]);
+		});
 	}
 }
