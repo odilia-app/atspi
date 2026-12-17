@@ -1008,10 +1008,19 @@ impl_to_dbus_message!(ChildrenChangedEvent);
 impl_from_dbus_message!(ChildrenChangedEvent);
 impl_event_properties!(ChildrenChangedEvent);
 
+/// The `kind` of a `ChildrenChanged` signal is "add" or "remove",
+/// unlike that of `TextChanged`, which is "insert" or "delete".
+fn children_changed_kind(operation: &crate::Operation) -> &'static str {
+	match operation {
+		crate::Operation::Insert => "add",
+		crate::Operation::Delete => "remove",
+	}
+}
+
 impl From<ChildrenChangedEvent> for EventBodyOwned {
 	fn from(event: ChildrenChangedEvent) -> Self {
 		EventBodyOwned {
-			kind: event.operation.to_string(),
+			kind: children_changed_kind(&event.operation).into(),
 			detail1: event.index_in_parent,
 
 			// `OwnedValue` is constructed from the `crate::ObjectRef`
@@ -1028,7 +1037,7 @@ impl From<ChildrenChangedEvent> for EventBodyOwned {
 impl From<&ChildrenChangedEvent> for EventBodyOwned {
 	fn from(event: &ChildrenChangedEvent) -> Self {
 		EventBodyOwned {
-			kind: event.operation.to_string(),
+			kind: children_changed_kind(&event.operation).into(),
 			detail1: event.index_in_parent,
 			detail2: i32::default(),
 			// `OwnedValue` is constructed from the `crate::ObjectRef`
@@ -1045,6 +1054,21 @@ impl From<&ChildrenChangedEvent> for EventBodyOwned {
 impl From<ChildrenChangedEvent> for EventBody<'_> {
 	fn from(event: ChildrenChangedEvent) -> Self {
 		EventBodyOwned::from(event).into()
+	}
+}
+
+#[cfg(test)]
+mod test_children_changed {
+	use super::{ChildrenChangedEvent, EventBodyOwned};
+	use crate::Operation;
+
+	#[test]
+	fn kind_is_add_or_remove() {
+		for (operation, kind) in [(Operation::Insert, "add"), (Operation::Delete, "remove")] {
+			let event = ChildrenChangedEvent { operation, ..Default::default() };
+			assert_eq!(EventBodyOwned::from(&event).kind, kind);
+			assert_eq!(EventBodyOwned::from(event).kind, kind);
+		}
 	}
 }
 
