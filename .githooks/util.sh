@@ -31,7 +31,7 @@ else
     }
 
     function hook_info {
-        echo "{$1}"
+        echo "${1}"
     }
 
     function hook_success {
@@ -91,7 +91,7 @@ function check_clippy() {
 }
 
 function check_unused_dependencies() {
-    hook_info "🧹 Checking for unused dependencies with `cargo machete`."
+    hook_info "🧹 Checking for unused dependencies with 'cargo machete'."
     if ! cargo machete --version &> /dev/null; then
         hook_info "Installing cargo machete.."
         cargo install cargo-machete
@@ -99,9 +99,10 @@ function check_unused_dependencies() {
     fi
 
     cargo machete --skip-target-dir
-    if test $? = 1; then
+    local status=$?
+    if test $status = 1; then
         hook_failure "At least one unused (non-ignored) dependency found. Please run 'cargo machete fix' to remove them."
-    elif test $? = 2; then
+    elif test $status = 2; then
         hook_failure "An error occurred while checking for unused dependencies."
     else
         hook_success "No unused dependencies found."
