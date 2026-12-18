@@ -90,6 +90,33 @@ function check_clippy() {
         || hook_failure "Cargo clippy detected errors."
 }
 
+function check_tests() {
+    hook_info "🧪 Running 'cargo test --workspace --no-default-features'"
+    cargo test --workspace --no-default-features \
+        && hook_success "Tests passed" \
+        || hook_failure "Cargo test detected failures. Some tests need a running AT-SPI bus (at-spi2-core), as in CI."
+}
+
+function check_docs() {
+    hook_info "📚 Running 'cargo doc --workspace --no-deps --document-private-items' with warnings denied"
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items \
+        && hook_success "Documentation builds without warnings" \
+        || hook_failure "Cargo doc detected errors."
+}
+
+function check_typos() {
+    hook_info "🔤 Checking for typos with 'typos'."
+    if ! typos --version &> /dev/null; then
+        hook_info "Installing typos.."
+        cargo install typos-cli
+        hook_info "typos installed."
+    fi
+
+    typos \
+        && hook_success "No typos found." \
+        || hook_failure "Typos found. Please run 'typos --write-changes' or fix them by hand."
+}
+
 function check_unused_dependencies() {
     hook_info "🧹 Checking for unused dependencies with 'cargo machete'."
     if ! cargo machete --version &> /dev/null; then
