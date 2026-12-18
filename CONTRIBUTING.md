@@ -22,20 +22,8 @@ If you want early feedback, ask the maintainers directly or comment on the relev
 
 ### Before you open a PR
 
-Run what CI runs. The full list is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml); the main checks are:
-
-```sh
-cargo fmt --all --check
-cargo hack --feature-powerset --workspace clippy --benches --examples --tests --no-deps -- -D warnings
-cargo test --workspace --no-default-features
-cargo test --workspace --no-default-features --features=tokio
-cargo doc --workspace --no-deps --document-private-items
-cargo deny check licenses
-cargo deny check advisories
-cargo deny check sources
-cargo machete
-typos
-```
+Enable the git hooks in [`.githooks/`](.githooks) as described in the [README](README.md#git-hooks).
+They run checks before you commit and push. CI runs the full set of checks, listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 Notes:
 
@@ -75,11 +63,6 @@ Contributions made with the help of AI tools or LLM agents are welcome, under th
 * Say so in the PR description if an AI tool wrote a significant part of the change.
 * Do not submit unreviewed, bulk or speculative generated changes.
 * AI agents working in this repository should follow this guide, keep PRs to one change, and not open PRs on their own initiative.
-
-## Reporting bugs and proposing changes
-
-Search existing issues first. For a bug, include your toolchain version, whether you use the `tokio` feature, and a minimal way to reproduce it.
-For larger changes, such as new public API, comment on or open an issue before writing code so that maintainers can weigh in.
 
 ## License
 
