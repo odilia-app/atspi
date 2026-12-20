@@ -55,8 +55,6 @@ ci: Optimize `test-atspi-p2p` duration.
 
 ## Use of AI tools
 
-> This section is a proposal for maintainers to confirm; see issue #364.
-
 Contributions made with the help of AI tools or LLM agents are welcome, under the same standards as any other change.
 
 * You are responsible for everything you submit. Read, understand and test it before opening a PR.
