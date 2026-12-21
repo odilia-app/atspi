@@ -167,6 +167,9 @@ where
 
 	/// Validate the body signature against the [`zvariant::Signature`] of [`MessageConversion::Body`]
 	///
+	/// The body may hold the fields of `B`, or `B` as its one structure: a signal with a single
+	/// structure argument, such as `Cache::RemoveAccessible`, is sent as the latter.
+	///
 	/// # Errors
 	///
 	/// - [`type@AtspiError::SignatureMatch`] if the signatures do not match
@@ -174,12 +177,13 @@ where
 		let body = msg.body();
 		let body_signature = body.signature();
 
-		let expected_signature = B::SIGNATURE;
-		if body_signature != expected_signature {
+		// TODO: zbus 6.x distinguishes between structured and individual fields. Permissive for now; tighten later.
+		if body_signature != B::SIGNATURE && body_signature != <(B,)>::SIGNATURE {
 			return Err(AtspiError::SignatureMatch(format!(
-				"The message signature {} does not match the signal's body signature: {}",
+				"The message signature {} does not match the signal's body signature: {} or {}",
 				body_signature,
-				expected_signature.to_string(),
+				B::SIGNATURE,
+				<(B,)>::SIGNATURE,
 			)));
 		}
 		Ok(())

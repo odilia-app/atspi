@@ -318,7 +318,12 @@ macro_rules! impl_from_dbus_message {
 				let body = msg.body();
 				let signature = body.signature();
 
-				if signature == EventBody::SIGNATURE || signature == EventBodyQtBorrowed::SIGNATURE {
+				// TODO: zbus 6.x distinguishes between structured and individual fields. Permissive for now; tighten later.
+				if signature == EventBody::SIGNATURE
+					|| signature == <(EventBody,)>::SIGNATURE
+					|| signature == EventBodyQtBorrowed::SIGNATURE
+					|| signature == <(EventBodyQtBorrowed,)>::SIGNATURE
+				{
 					Ok(Self::from_message_unchecked_parts(item, body)?)
 				} else {
 					Err(AtspiError::SignatureMatch(format!(
@@ -958,7 +963,9 @@ macro_rules! impl_msg_conversion_ext_for_target_type_with_specified_body_type {
 ///         let signature = msg_body.signature();
 ///
 ///         if signature == crate::events::EventBodyOwned::SIGNATURE
+///             || signature == <(crate::events::EventBodyOwned,)>::SIGNATURE
 ///             || signature == crate::events::EventBodyQtOwned::SIGNATURE
+///             || signature == <(crate::events::EventBodyQtOwned,)>::SIGNATURE
 ///         {
 ///             Self::from_message_unchecked_parts(item, msg_body)
 ///         } else {
@@ -986,8 +993,11 @@ macro_rules! impl_msg_conversion_ext_for_target_type {
 				let msg_body = msg.body();
 				let signature = msg_body.signature();
 
+				// TODO: zbus 6.x distinguishes between structured and individual fields. Permissive for now; tighten later.
 				if signature == crate::events::EventBodyOwned::SIGNATURE
+					|| signature == <(crate::events::EventBodyOwned,)>::SIGNATURE
 					|| signature == crate::events::EventBodyQtOwned::SIGNATURE
+					|| signature == <(crate::events::EventBodyQtOwned,)>::SIGNATURE
 				{
 					Self::from_message_unchecked_parts(item.into_inner(), msg_body)
 				} else {
