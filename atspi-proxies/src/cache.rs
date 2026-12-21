@@ -75,7 +75,7 @@
 //! let bus_name = ":1.1001";
 //!
 //! let cache = CacheProxy::builder(&conn)
-//!     .destination(bus_name)?
+//!     .destination(bus_name)
 //!     // No path is specified; the default path is used automatically
 //!     .cache_properties(CacheProperties::No)
 //!     .build()

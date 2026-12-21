@@ -1,8 +1,8 @@
 use crate::AtspiError;
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
-use zbus_names::{BusName, UniqueName};
-use zvariant::{ObjectPath, Structure, Type};
+use zbus::names::{BusName, UniqueName};
+use zbus::{ObjectPath, Structure, Type};
 
 const NULL_PATH_STR: &str = "/org/a11y/atspi/null";
 const NULL_OBJECT_PATH: &ObjectPath<'static> =
@@ -24,9 +24,9 @@ pub(crate) const TEST_DEFAULT_OBJECT_REF: ObjectRef<'static> =
 /// using an application's bus name and object path. "(so)"
 ///
 /// Emitted by `RemoveAccessible` and `Available`
-#[cfg_attr(test, zbus_lockstep_macros::validate(signal: "Available"))]
+#[cfg_attr(test, zbus_lockstep::validate(signal: "Available"))]
 #[derive(Clone, Debug, Eq, Type)]
-#[zvariant(signature = "(so)")]
+#[zbus(signature = "(so)")]
 pub enum ObjectRef<'o> {
 	Null,
 	Owned { name: UniqueName<'static>, path: ObjectPath<'static> },
@@ -45,7 +45,7 @@ impl<'o> ObjectRef<'o> {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -71,7 +71,7 @@ impl<'o> ObjectRef<'o> {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -142,7 +142,7 @@ impl<'o> ObjectRef<'o> {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -167,7 +167,7 @@ impl<'o> ObjectRef<'o> {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -201,7 +201,7 @@ impl<'o> ObjectRef<'o> {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -267,7 +267,7 @@ impl Default for ObjectRef<'_> {
 
 /// A wrapper around the static variant of `ObjectRef`.
 /// This is guaranteed to have a `'static` lifetime.
-#[cfg_attr(test, zbus_lockstep_macros::validate(signal: "Available"))]
+#[cfg_attr(test, zbus_lockstep::validate(signal: "Available"))]
 #[derive(Clone, Debug, Default, Eq, Type)]
 pub struct ObjectRefOwned(pub(crate) ObjectRef<'static>);
 
@@ -326,7 +326,7 @@ impl ObjectRefOwned {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -351,7 +351,7 @@ impl ObjectRefOwned {
 	/// # Example
 	/// ```rust
 	/// use zbus::names::UniqueName;
-	/// use zbus::zvariant::ObjectPath;
+	/// use zbus::ObjectPath;
 	/// use atspi_common::ObjectRef;
 	///
 	/// let name = UniqueName::from_static_str_unchecked(":1.23");
@@ -444,7 +444,7 @@ impl<'de: 'o, 'o> Deserialize<'de> for ObjectRef<'o> {
 					.next_element()?
 					.ok_or_else(|| serde::de::Error::invalid_length(1, &self))?;
 
-				from_wire_name_and_path(zvariant::Str::from(name), path)
+				from_wire_name_and_path(zbus::Str::from(name), path)
 					.map_err(serde::de::Error::custom)
 			}
 		}
@@ -591,64 +591,64 @@ fn from_name_and_path<'a>(name: UniqueName<'a>, path: ObjectPath<'a>) -> ObjectR
 /// Build an [`ObjectRef`] from the AT-SPI wire pair `(name, path)`.
 ///
 /// A `/org/a11y/atspi/null` path is [`ObjectRef::Null`] regardless of the
-/// name. zbus property getters convert replies through `TryFrom<OwnedValue>`
+/// name. zbus property getters convert replies through `TryFrom<OwnedVariant>`
 /// rather than `Deserialize`, so this mapping has to live here too —
 /// otherwise a null parent becomes a hybrid ref that `is_null()` misses,
 /// and proxying it emits a method call with an empty destination that
 /// dbus-daemon answers by dropping the connection.
 fn from_wire_name_and_path<'a>(
-	name: zvariant::Str<'a>,
+	name: zbus::Str<'a>,
 	path: ObjectPath<'a>,
-) -> Result<ObjectRef<'a>, zvariant::Error> {
+) -> Result<ObjectRef<'a>, zbus::Error> {
 	if path == *NULL_OBJECT_PATH {
 		return Ok(ObjectRef::Null);
 	}
 	if name.is_empty() {
-		return Err(zvariant::Error::Message(format!(
+		return Err(zbus::Error::Failure(format!(
 			"A non-null ObjectRef requires a name and a path but got: (\"\", {path})"
 		)));
 	}
-	let name = UniqueName::try_from(name).map_err(|e| zvariant::Error::Message(e.to_string()))?;
+	let name = UniqueName::try_from(name)?;
 	Ok(from_name_and_path(name, path))
 }
 
-impl<'v> TryFrom<zvariant::Value<'v>> for ObjectRef<'v> {
-	type Error = zvariant::Error;
+impl<'v> TryFrom<zbus::Variant<'v>> for ObjectRef<'v> {
+	type Error = zbus::Error;
 
-	fn try_from(value: zvariant::Value<'v>) -> Result<Self, Self::Error> {
+	fn try_from(value: zbus::Variant<'v>) -> Result<Self, Self::Error> {
 		// Convert via `(Str, ObjectPath)` rather than `(UniqueName, ObjectPath)`
 		// so a null-object name (`""`) is not rejected before we can map the
 		// null path to `ObjectRef::Null`.
-		let (name, path): (zvariant::Str<'v>, ObjectPath<'v>) = value.try_into()?;
+		let (name, path): (zbus::Str<'v>, ObjectPath<'v>) = value.try_into()?;
 		from_wire_name_and_path(name, path)
 	}
 }
 
-impl<'v> TryFrom<zvariant::Value<'v>> for ObjectRefOwned {
-	type Error = zvariant::Error;
+impl<'v> TryFrom<zbus::Variant<'v>> for ObjectRefOwned {
+	type Error = zbus::Error;
 
-	fn try_from(value: zvariant::Value<'v>) -> Result<Self, Self::Error> {
+	fn try_from(value: zbus::Variant<'v>) -> Result<Self, Self::Error> {
 		ObjectRef::try_from(value).map(Into::into)
 	}
 }
 
-impl TryFrom<zvariant::OwnedValue> for ObjectRef<'static> {
-	type Error = zvariant::Error;
-	fn try_from(value: zvariant::OwnedValue) -> Result<Self, Self::Error> {
-		let (name, path): (zvariant::Str<'static>, ObjectPath<'static>) = value.try_into()?;
+impl TryFrom<zbus::OwnedVariant> for ObjectRef<'static> {
+	type Error = zbus::Error;
+	fn try_from(value: zbus::OwnedVariant) -> Result<Self, Self::Error> {
+		let (name, path): (zbus::Str<'static>, ObjectPath<'static>) = value.try_into()?;
 		from_wire_name_and_path(name, path).map(ObjectRef::into_owned)
 	}
 }
 
-impl TryFrom<zvariant::OwnedValue> for ObjectRefOwned {
-	type Error = zvariant::Error;
-	fn try_from(value: zvariant::OwnedValue) -> Result<Self, Self::Error> {
+impl TryFrom<zbus::OwnedVariant> for ObjectRefOwned {
+	type Error = zbus::Error;
+	fn try_from(value: zbus::OwnedVariant) -> Result<Self, Self::Error> {
 		ObjectRef::try_from(value).map(ObjectRefOwned::new)
 	}
 }
 
 impl<'reference: 'structure, 'object: 'structure, 'structure> From<&'reference ObjectRef<'object>>
-	for zvariant::Structure<'structure>
+	for zbus::Structure<'structure>
 {
 	fn from(obj: &'reference ObjectRef<'object>) -> Self {
 		match obj {
@@ -659,7 +659,7 @@ impl<'reference: 'structure, 'object: 'structure, 'structure> From<&'reference O
 	}
 }
 
-impl<'o> From<ObjectRef<'o>> for zvariant::Structure<'o> {
+impl<'o> From<ObjectRef<'o>> for zbus::Structure<'o> {
 	fn from(obj: ObjectRef<'o>) -> Self {
 		match obj {
 			ObjectRef::Null => Structure::from(("", NULL_OBJECT_PATH)),
@@ -670,7 +670,7 @@ impl<'o> From<ObjectRef<'o>> for zvariant::Structure<'o> {
 	}
 }
 
-impl From<ObjectRefOwned> for zvariant::Structure<'_> {
+impl From<ObjectRefOwned> for zbus::Structure<'_> {
 	fn from(obj: ObjectRefOwned) -> Self {
 		let object_ref = obj.into_inner();
 		object_ref.into()
@@ -683,9 +683,11 @@ mod tests {
 
 	use super::{ObjectRef, ObjectRefOwned};
 	use crate::object_ref::{NULL_OBJECT_PATH, NULL_PATH_STR};
-	use zbus::zvariant;
-	use zbus::{names::UniqueName, zvariant::ObjectPath};
-	use zvariant::{serialized::Context, to_bytes, OwnedValue, Value, LE};
+	use zbus::{names::UniqueName, ObjectPath};
+	use zbus::{
+		wire::{serialized::Context, to_bytes, LE},
+		OwnedVariant, Variant,
+	};
 
 	const TEST_OBJECT_PATH: &str = "/org/a11y/atspi/path/007";
 
@@ -738,9 +740,7 @@ mod tests {
 	fn header_conversion_keeps_sender_on_null_path() {
 		let sender = UniqueName::from_static_str_unchecked(":1.23");
 		let msg = zbus::Message::signal(NULL_PATH_STR, "org.a11y.atspi.Cache", "AddAccessible")
-			.unwrap()
 			.sender(&sender)
-			.unwrap()
 			.build(&())
 			.unwrap();
 		let header = msg.header();
@@ -793,7 +793,7 @@ mod tests {
 		let null_object_ref: ObjectRef = ObjectRef::Null;
 		assert!(null_object_ref.is_null());
 
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &null_object_ref).unwrap();
 
 		let (obj, _) = encoded.deserialize::<ObjectRef>().unwrap();
@@ -810,7 +810,7 @@ mod tests {
 
 		let object_ref = ObjectRef::new_owned(name, path);
 
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &object_ref).unwrap();
 
 		let (obj, _) = encoded.deserialize::<ObjectRef>().unwrap();
@@ -830,7 +830,7 @@ mod tests {
 			ObjectPath::from_static_str_unchecked(TEST_OBJECT_PATH),
 		);
 
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &object_ref).unwrap();
 
 		let (obj, _) = encoded.deserialize::<ObjectRef>().unwrap();
@@ -878,7 +878,7 @@ mod tests {
 		let path = ObjectPath::from_static_str_unchecked("/org/a11y/atspi/testpath");
 
 		let objref = ObjectRef::new_borrowed(name, path);
-		let value: Value = objref.into();
+		let value: Variant = objref.into();
 
 		let objref_2: ObjectRef = value.try_into().unwrap();
 
@@ -893,8 +893,8 @@ mod tests {
 
 		let objref = ObjectRef::new_borrowed(name, path);
 
-		let value: Value = objref.into();
-		let value: OwnedValue = value.try_into().unwrap();
+		let value: Variant = objref.into();
+		let value: OwnedVariant = value.try_into().unwrap();
 		let objref_2: ObjectRef = value.try_into().unwrap();
 
 		assert_eq!(objref_2.name_as_str(), Some(":0.0"));
@@ -905,40 +905,40 @@ mod tests {
 
 	#[test]
 	fn must_fail_test_try_from_invalid_value_for_object_ref() {
-		let value = zvariant::Value::from((42, true));
+		let value = zbus::Variant::from((42, true));
 		let obj: Result<ObjectRef, _> = value.try_into();
 		assert!(obj.is_err());
 	}
 
 	#[test]
 	fn try_from_value_maps_null_path_to_null_object_ref() {
-		let value: Value = ObjectRef::Null.into();
+		let value: Variant = ObjectRef::Null.into();
 		let obj: ObjectRef = value.try_into().unwrap();
 		assert!(obj.is_null());
 		assert!(obj.name().is_none());
 		assert_eq!(obj.path(), NULL_OBJECT_PATH);
 
-		let value: Value = ObjectRef::Null.into();
+		let value: Variant = ObjectRef::Null.into();
 		let owned: ObjectRefOwned = value.try_into().unwrap();
 		assert!(owned.is_null());
 	}
 
 	#[test]
 	fn try_from_owned_value_maps_null_path_to_null_object_ref() {
-		let value: Value = ObjectRef::Null.into();
-		let owned_value: OwnedValue = value.try_into().unwrap();
+		let value: Variant = ObjectRef::Null.into();
+		let owned_value: OwnedVariant = value.try_into().unwrap();
 		let obj: ObjectRef = owned_value.try_into().unwrap();
 		assert!(obj.is_null());
 
-		let value: Value = ObjectRef::Null.into();
-		let owned_value: OwnedValue = value.try_into().unwrap();
+		let value: Variant = ObjectRef::Null.into();
+		let owned_value: OwnedVariant = value.try_into().unwrap();
 		let owned: ObjectRefOwned = owned_value.try_into().unwrap();
 		assert!(owned.is_null());
 	}
 
 	#[test]
 	fn try_from_value_rejects_empty_name_on_non_null_path() {
-		let value = Value::from(("", ObjectPath::from_static_str_unchecked(TEST_OBJECT_PATH)));
+		let value = Variant::from(("", ObjectPath::from_static_str_unchecked(TEST_OBJECT_PATH)));
 		let obj: Result<ObjectRef, _> = value.try_into();
 		assert!(obj.is_err());
 	}
@@ -964,7 +964,7 @@ mod tests {
 	fn valid_name_null_path_object_ref() {
 		let object_ref = ObjectRef::from_static_str_unchecked("1.23", NULL_PATH_STR);
 
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &object_ref).unwrap();
 
 		let (obj, _) = encoded.deserialize::<ObjectRef>().unwrap();
@@ -975,7 +975,7 @@ mod tests {
 	fn empty_name_valid_path_object_ref() {
 		let object_ref = ObjectRef::from_static_str_unchecked("", TEST_OBJECT_PATH);
 
-		let ctxt = Context::new_dbus(LE, 0);
+		let ctxt = Context::new(LE, 0);
 		let encoded = to_bytes(ctxt, &object_ref).unwrap();
 
 		let err = encoded.deserialize::<ObjectRef>().unwrap_err();

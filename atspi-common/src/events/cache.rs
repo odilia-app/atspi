@@ -11,7 +11,10 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "zbus")]
-use zbus::message::{Body as DbusBody, Header};
+use zbus::{
+	message::{Body as DbusBody, Header},
+	Signature, Type,
+};
 
 #[cfg(feature = "zbus")]
 use super::{MessageConversion, MessageConversionExt};
@@ -46,7 +49,10 @@ impl MessageConversion<'_> for LegacyAddAccessibleEvent {
 	type Body<'msg> = LegacyCacheItem;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		Ok(Self { item: item.into(), node_added: body.deserialize_unchecked::<Self::Body<'_>>()? })
+		Ok(Self {
+			item: item.into(),
+			node_added: body.deserialize_ignore_signature::<Self::Body<'_>>()?,
+		})
 	}
 
 	fn from_message_unchecked(msg: &zbus::Message, header: &Header) -> Result<Self, AtspiError> {
@@ -87,7 +93,10 @@ impl MessageConversion<'_> for AddAccessibleEvent {
 	type Body<'msg> = CacheItem;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		Ok(Self { item: item.into(), node_added: body.deserialize_unchecked::<Self::Body<'_>>()? })
+		Ok(Self {
+			item: item.into(),
+			node_added: body.deserialize_ignore_signature::<Self::Body<'_>>()?,
+		})
 	}
 
 	fn from_message_unchecked(msg: &zbus::Message, header: &Header) -> Result<Self, AtspiError> {
@@ -101,7 +110,37 @@ impl MessageConversion<'_> for AddAccessibleEvent {
 	}
 }
 
-impl_msg_conversion_ext_for_target_type_with_specified_body_type!(target: AddAccessibleEvent, body: CacheItem);
+#[cfg(feature = "zbus")]
+impl AddAccessibleEvent {
+	pub(super) fn matches_body_signature(sig: &Signature) -> bool {
+		// GTK sends one structure. zbus 6.6 distinguishes it from its fields.
+		sig == CacheItem::SIGNATURE || sig == <(CacheItem,)>::SIGNATURE
+	}
+}
+
+#[cfg(feature = "zbus")]
+impl MessageConversionExt<'_, CacheItem> for AddAccessibleEvent {
+	fn validate_body(msg: &zbus::Message) -> Result<(), AtspiError> {
+		let body = msg.body();
+		let sig = body.signature();
+		if !Self::matches_body_signature(sig) {
+			return Err(AtspiError::SignatureMatch(format!(
+				"Expected {} or {} for AddAccessible, got {sig}",
+				CacheItem::SIGNATURE,
+				<(CacheItem,)>::SIGNATURE,
+			)));
+		}
+		Ok(())
+	}
+
+	fn try_from_message(msg: &zbus::Message, hdr: &Header) -> Result<Self, AtspiError> {
+		Self::validate_interface(hdr)?;
+		Self::validate_member(hdr)?;
+		Self::validate_body(msg)?;
+		Self::from_message_unchecked(msg, hdr)
+	}
+}
+
 impl_from_dbus_message!(AddAccessibleEvent, Explicit);
 impl_event_properties!(AddAccessibleEvent);
 impl_to_dbus_message!(AddAccessibleEvent);
@@ -135,7 +174,7 @@ impl MessageConversion<'_> for RemoveAccessibleEvent {
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
 		Ok(Self {
 			item: item.into(),
-			node_removed: body.deserialize_unchecked::<Self::Body<'_>>()?,
+			node_removed: body.deserialize_ignore_signature::<Self::Body<'_>>()?,
 		})
 	}
 

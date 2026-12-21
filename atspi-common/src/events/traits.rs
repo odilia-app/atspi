@@ -5,10 +5,10 @@ use crate::ObjectRef;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "zbus")]
 use zbus::message::{Body as DbusBody, Header};
-use zbus_names::UniqueName;
-use zvariant::ObjectPath;
+use zbus::names::UniqueName;
+use zbus::ObjectPath;
 #[cfg(feature = "zbus")]
-use zvariant::Type;
+use zbus::Type;
 
 /// Describes properties of a specific event _type_.
 ///
@@ -165,7 +165,7 @@ where
 		Ok(())
 	}
 
-	/// Validate the body signature against the [`zvariant::Signature`] of [`MessageConversion::Body`]
+	/// Validate the body signature against the [`zbus::Signature`] of [`MessageConversion::Body`]
 	///
 	/// # Errors
 	///
@@ -212,7 +212,7 @@ pub trait MessageConversion<'a>: DBusProperties {
 	///
 	/// # Errors
 	///
-	/// It is possible to get a [`type@AtspiError::Zvariant`] error if you do not check the proper
+	/// It is possible to get a [`type@AtspiError::Zbus`] error if you do not check the proper
 	/// conditions before calling this.
 	fn from_message_unchecked(msg: &zbus::Message, header: &Header) -> Result<Self, AtspiError>
 	where
