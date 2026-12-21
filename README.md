@@ -32,7 +32,7 @@ We use the asynchronous zbus API, so to use atspi, you will need to run an async
 | `connection` | Yes | Re-exports the `atspi-connection` crate, providing convenient abstractions over D-Bus for *receiving*. Note that active queries still require `proxies`. |
 | `p2p` | Yes | Extends `AccessibilityConnection` with peer-to-peer capabilities: direct, per-application connections that bypass the bus for *queries*. Events remain bus broadcasts. |
 | `wrappers` | Yes | Enables the event wrapper enums (e.g. `Event`, `ObjectEvents`) and the conversions between the generic `Event` type and the user-facing event structs. |
-| `tokio` | No | Enables support for the `tokio` runtime. Rather than starting its own runtime, zbus spawns its task on the host runtime. |
+| `tokio` | No | Uses the current Tokio runtime for connections and peer discovery when available. Otherwise, they use zruntime. |
 | `tracing` | No | Enables support for the `tracing` logger. |
 | `x11-legacy` | No | Enables the deprecated X11-era interfaces `DeviceEventController` and `DeviceEventListener`. |
 
