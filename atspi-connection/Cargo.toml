@@ -16,6 +16,7 @@ version                = "0.15.0"
 [features]
 default  = ["p2p", "wrappers"]
 p2p      = ["dep:futures-lite", "zbus/p2p"]
+tokio    = ["zbus/tokio"]
 tracing  = ["dep:tracing"]
 wrappers = ["atspi-common/wrappers", "dep:futures-lite"]
 
