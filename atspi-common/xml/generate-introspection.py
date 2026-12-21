@@ -6,8 +6,8 @@ RUST_TYPE_FROM_DBUS_TYPE = {
   "s": "String",
   "i": "i32",
   "u": "u32",
-  "v": "&zvariant::OwnedValue",
-  "a{sv}": "&std::collections::HashMap<String, zvariant::OwnedValue>",
+  "v": "&zbus::OwnedVariant",
+  "a{sv}": "&std::collections::HashMap<String, zbus::OwnedVariant>",
   "o": "OwnedPath"
 }
 ARG_IDENT_FROM_NUMBER = [
@@ -55,7 +55,6 @@ for interface in root:
   interface_name = interface.attrib["name"].split(".")[-1]
   enum_name = interface_name + "Event"
   print(f"pub mod {interface_name.lower()} {{")
-  print("use zbus::zvariant;")
 
   enum = f"pub enum {enum_name}s {{\n"
 # will contain all the attributes to use for markdown table
