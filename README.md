@@ -10,6 +10,8 @@ Higher level, asynchronous, pure Rust [AT-SPI2](https://www.freedesktop.org/wiki
 
 Part of the [Odilia screen reader project](https://odilia.app).
 
+See the [update log](UPDATE_LOG.md) for breaking changes and migration instructions.
+
 ## Design
 
 * Fully documented, with `#[deny(missing_docs)]`
