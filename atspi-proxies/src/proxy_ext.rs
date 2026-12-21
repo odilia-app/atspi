@@ -50,8 +50,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Action) {
 			Ok(ActionProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -68,7 +68,7 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Application) {
 			Ok(ApplicationProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
+				.destination(self.proxy.destination())
 				.build()
 				.await?)
 		// Relies on ApplicationProxy default root path
@@ -86,7 +86,7 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Cache) {
 			Ok(CacheProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
+				.destination(self.proxy.destination())
 				.build()
 				.await?)
 		// Relies on CacheProxy default path
@@ -103,9 +103,9 @@ impl<'a> Proxies<'a> {
 	pub async fn collection(&self) -> Result<CollectionProxy<'a>> {
 		if self.interfaces.contains(Interface::Collection) {
 			Ok(CollectionProxy::builder(self.proxy.connection())
-				.path(self.proxy.path())?
+				.path(self.proxy.path())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
+				.destination(self.proxy.destination())
 				.build()
 				.await?)
 		} else {
@@ -122,8 +122,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Component) {
 			Ok(ComponentProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -140,8 +140,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Document) {
 			Ok(DocumentProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -158,8 +158,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::EditableText) {
 			Ok(EditableTextProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -176,8 +176,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Hyperlink) {
 			Ok(HyperlinkProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -194,8 +194,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Hypertext) {
 			Ok(HypertextProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -212,8 +212,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Image) {
 			Ok(ImageProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -230,8 +230,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Selection) {
 			Ok(SelectionProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -248,8 +248,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Table) {
 			Ok(TableProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -266,8 +266,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::TableCell) {
 			Ok(TableCellProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -284,8 +284,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Text) {
 			Ok(TextProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {
@@ -302,8 +302,8 @@ impl<'a> Proxies<'a> {
 		if self.interfaces.contains(Interface::Value) {
 			Ok(ValueProxy::builder(self.proxy.connection())
 				.cache_properties(zbus::proxy::CacheProperties::No)
-				.destination(self.proxy.destination())?
-				.path(self.proxy.path())?
+				.destination(self.proxy.destination())
+				.path(self.proxy.path())
 				.build()
 				.await?)
 		} else {

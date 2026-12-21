@@ -45,8 +45,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "zbus")]
 use zbus::message::Header;
-use zbus_names::UniqueName;
-use zvariant::ObjectPath;
+use zbus::names::UniqueName;
+use zbus::ObjectPath;
 
 impl_from_user_facing_event_for_interface_event_enum!(
 	EventListenerRegisteredEvent,

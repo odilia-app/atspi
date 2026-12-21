@@ -103,7 +103,7 @@ impl AccessibilityConnection {
 	pub async fn from_address(bus_addr: Address) -> AtspiResult<Self> {
 		#[cfg(feature = "tracing")]
 		tracing::info!("Connecting to a11y bus");
-		let bus = Box::pin(zbus::connection::Builder::address(bus_addr)?.build()).await?;
+		let bus = Box::pin(zbus::connection::Builder::address(bus_addr).build()).await?;
 
 		#[cfg(feature = "tracing")]
 		tracing::info!(name = bus.unique_name().map(|n| n.as_str()), "Connected to a11y bus");
@@ -356,8 +356,8 @@ impl AccessibilityConnection {
 			event.path(),
 			<T as DBusInterface>::DBUS_INTERFACE,
 			<T as DBusMember>::DBUS_MEMBER,
-		)?
-		.sender(conn.unique_name().ok_or(AtspiError::MissingName)?)?
+		)
+		.sender(conn.unique_name().ok_or(AtspiError::MissingName)?)
 		// this re-encodes the entire body; it's not great..., but you can't replace a sender once a message a created.
 		.build(&event.body())?;
 		Ok(conn.send(&new_message).await?)
@@ -391,8 +391,8 @@ impl AccessibilityConnection {
 			.as_ref()
 			.expect("Registry default_service is set");
 		let registry = AccessibleProxy::builder(self.connection())
-			.destination(registry_well_known_name)?
-			.path(atspi_common::ACCESSIBLE_ROOT_PATH)?
+			.destination(registry_well_known_name)
+			.path(atspi_common::ACCESSIBLE_ROOT_PATH)
 			// registry has an incomplete implementation of the DBus interface
 			// and therefore cannot be cached; thus we always disable caching it
 			.cache_properties(CacheProperties::No)

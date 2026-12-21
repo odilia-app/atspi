@@ -35,7 +35,7 @@ impl MessageConversion<'_> for ModifiersEvent {
 	type Body<'msg> = EventBody<'msg>;
 
 	fn from_message_unchecked_parts(item: ObjectRef, body: DbusBody) -> Result<Self, AtspiError> {
-		let body = body.deserialize_unchecked::<Self::Body<'_>>()?;
+		let body = body.deserialize_ignore_signature::<Self::Body<'_>>()?;
 		Ok(Self {
 			item: item.into(),
 			previous_modifiers: body.detail1(),

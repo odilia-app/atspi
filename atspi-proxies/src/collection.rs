@@ -70,8 +70,8 @@
 //! let object_path = "/org/a11y/atspi/accessible/root";
 //!
 //! let collection = CollectionProxy::builder(&conn)
-//!     .destination(bus_name)?
-//!     .path(object_path)?
+//!     .destination(bus_name)
+//!     .path(object_path)
 //!     .cache_properties(CacheProperties::No)
 //!     .build()
 //!     .await?;
@@ -173,7 +173,7 @@ pub trait Collection {
 	/// [`TreeTraversalType`]: atspi_common::TreeTraversalType
 	fn get_matches_from(
 		&self,
-		current_object: &zbus::zvariant::ObjectPath<'_>,
+		current_object: &zbus::ObjectPath<'_>,
 		rule: ObjectMatchRule,
 		sortby: SortOrder,
 		tree: TreeTraversalType,
@@ -200,7 +200,7 @@ pub trait Collection {
 	#[allow(clippy::too_many_arguments)]
 	fn get_matches_to(
 		&self,
-		current_object: &zbus::zvariant::ObjectPath<'_>,
+		current_object: &zbus::ObjectPath<'_>,
 		rule: ObjectMatchRule,
 		sortby: SortOrder,
 		tree: TreeTraversalType,

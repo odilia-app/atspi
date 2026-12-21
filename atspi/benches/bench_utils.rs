@@ -25,13 +25,7 @@ use std::{
 	fs::File,
 	io::{BufReader, BufWriter, Read, Write},
 };
-use zbus::{
-	zvariant::{
-		serialized::{Context, Data, Format},
-		Endian,
-	},
-	Message,
-};
+use zbus::Message;
 
 pub fn vec_of_all_atspi_messages() -> Vec<Message> {
 	vec![
@@ -140,13 +134,15 @@ pub fn read_messages_from_file(file_path: &str) -> Vec<Message> {
 		slices.push(buf);
 	}
 
-	let context = Context::new(Format::default(), Endian::native(), 0);
-
 	slices
 		.into_iter()
-		.map(|slice| {
-			let data = Data::new(slice, context);
-			unsafe { Message::from_bytes(data).unwrap() }
+		.map(|bytes| {
+			Message::from_parts(
+				bytes,
+				#[cfg(unix)]
+				&mut Vec::new(),
+			)
+			.unwrap()
 		})
 		.collect()
 }

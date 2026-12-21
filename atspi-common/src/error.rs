@@ -54,12 +54,6 @@ pub enum AtspiError {
 	/// A `zbus` or `zbus::Fdo` error. variant.
 	Zbus(String),
 
-	/// A `zbus_names` error variant
-	ZBusNames(zbus_names::Error),
-
-	/// A `zbus_names` error variant
-	Zvariant(zvariant::Error),
-
 	/// Failed to parse a string into an enum variant
 	ParseError(&'static str),
 
@@ -121,14 +115,6 @@ impl std::fmt::Display for AtspiError {
 				f.write_str("ZBus Error: ")?;
 				e.fmt(f)
 			}
-			Self::Zvariant(e) => {
-				f.write_str("Zvariant error: ")?;
-				e.fmt(f)
-			}
-			Self::ZBusNames(e) => {
-				f.write_str("ZBus_names Error: ")?;
-				e.fmt(f)
-			}
 			Self::ParseError(e) => f.write_str(e),
 			Self::PathConversionError(e) => {
 				f.write_str("ID cannot be extracted from the path: ")?;
@@ -168,22 +154,9 @@ impl From<zbus::fdo::Error> for AtspiError {
 	}
 }
 
-#[cfg(feature = "zbus")]
 impl From<zbus::Error> for AtspiError {
 	fn from(e: zbus::Error) -> Self {
 		Self::Zbus(format!("{e:?}"))
-	}
-}
-
-impl From<zbus_names::Error> for AtspiError {
-	fn from(e: zbus_names::Error) -> Self {
-		Self::ZBusNames(e)
-	}
-}
-
-impl From<zvariant::Error> for AtspiError {
-	fn from(e: zvariant::Error) -> Self {
-		Self::Zvariant(e)
 	}
 }
 

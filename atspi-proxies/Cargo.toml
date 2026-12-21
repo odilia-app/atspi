@@ -23,7 +23,7 @@ wrappers = []
 [dependencies]
 atspi-common = { path = "../atspi-common", version = "0.15.0" }
 serde        = { version = "^1.0.200", default-features = false, features = ["derive"] }
-zbus         = { workspace = true }
+zbus         = { workspace = true, features = ["default-rt", "proxy"] }
 
 [dev-dependencies]
 atspi-common     = { path = "../atspi-common", version = "0.15.0" }

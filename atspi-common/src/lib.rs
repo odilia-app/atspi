@@ -45,7 +45,7 @@ mod relation_type;
 pub use relation_type::RelationType;
 
 use serde::{Deserialize, Serialize};
-use zvariant::Type;
+use zbus::Type;
 
 pub type Result<T> = std::result::Result<T, AtspiError>;
 
@@ -206,10 +206,10 @@ impl TryFrom<i32> for Politeness {
 mod tests {
 	use super::*;
 	use std::str::FromStr;
+	use zbus::Signature;
 	use zbus_lockstep::{
 		method_args_signature, method_return_signature, signal_body_type_signature,
 	};
-	use zvariant::Signature;
 
 	#[test]
 	fn convert_i32_to_live() {
