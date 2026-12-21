@@ -11,7 +11,7 @@ See the examples folder and documentation on how to use this library.
 ## Feature Flags
 
 * `default`: `wrappers`, `p2p`
-* `p2p`: dependencies `async-executor" and enables`zbus/p2p`
+* `p2p` enables direct peer connections and the peer discovery task.
 * `tokio` uses an active Tokio runtime for connections and peer discovery.
 * `tracing`: enable support for the `tracing` crate
 * `wrappers`: enable support for `atspi-common` wrapper types that categorize events by interface, as well as the all-encompassing `Event` enum that can store any event type.
