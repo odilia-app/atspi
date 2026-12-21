@@ -37,5 +37,4 @@ tokio             = { version = "1.53.3", default-features = false, features = [
 tokio-stream   = { version = "0.1.1", default-features = false, features = ["time"] }
 tokio-test        = "0.4.2"
 zbus_xml          = "6.1"
-zbus-lockstep        = "0.8"
-zbus-lockstep-macros = "0.8"
+zbus-lockstep     = { version = "0.8", features = ["macros"] }
