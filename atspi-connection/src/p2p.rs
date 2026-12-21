@@ -2,16 +2,20 @@
 //!
 //! # Considerations on using executors and P2P
 //!
-//! Every connection has a zbus `Executor` instance, on which tasks can be launched. Internally, zbus uses this executor for all sorts of tasks: listening for D-Bus signals,
-//! keeping property caches up to date, handling timeout errors, etc.
+//! [`AccessibilityConnection::new`](crate::AccessibilityConnection::new) keeps the
+//! accessibility bus connection open and starts one task to listen for peers joining
+//! or leaving the bus. Each connected [`Peer`] has its own direct D-Bus connection.
+//! Proxies for objects in that peer reuse the connection, so opening more proxies
+//! for the same application does not open more sockets.
 //!
-//! When zbus users use `tokio` (zbus feature "tokio" set), zbus will latch onto the tokio runtime.
-//! The `Executor` instance will be empty and all zbus tasks are run on the user's tokio runtime.
-//! However, when using any other executor (smol, glommio, etc.), each `Connection` will spin up a thread with an `async_executor::Executor`.
-//!
-//! Typically an application will have a single connection, but with P2P, your application will have a connection with each application that supports it.
-//! Consequently, on anything but tokio, applications will get an extra thread with an `async_executor` for each connection!
-//! (So picking smol won't necessarily make your application small in the context of P2P.)
+//! Each additional peer costs a socket and connection-handling tasks. In zbus 6
+//! those tasks can share a runtime across peers. With the `tokio` feature enabled
+//! and a Tokio runtime active, the connections and the peer listener use Tokio.
+//! Otherwise they use zruntime. For example, when another executor such as smol
+//! drives the application, zbus uses the process-wide shared zruntime. On Linux,
+//! one helper thread can drive that runtime for all those connections. See
+//! [`SharedRuntime::current`](https://docs.rs/zruntime/0.2.4/zruntime/struct.Runtime.html#method.current)
+//! for how zruntime selects and drives the shared runtime.
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
