@@ -51,8 +51,8 @@ pub enum AtspiError {
 	/// Null-reference error. This is used when an `ObjectRef` is expected to be non-null, but it is null.
 	NullRef(&'static str),
 
-	/// A `zbus` or `zbus::Fdo` error. variant.
-	Zbus(String),
+	/// A D-Bus transport, name validation, or wire format error.
+	Zbus(zbus::Error),
 
 	/// Failed to parse a string into an enum variant
 	ParseError(&'static str),
@@ -150,13 +150,13 @@ impl From<std::num::TryFromIntError> for AtspiError {
 #[cfg(feature = "zbus")]
 impl From<zbus::fdo::Error> for AtspiError {
 	fn from(e: zbus::fdo::Error) -> Self {
-		Self::Zbus(format!("{e:?}"))
+		Self::Zbus(e.into())
 	}
 }
 
 impl From<zbus::Error> for AtspiError {
 	fn from(e: zbus::Error) -> Self {
-		Self::Zbus(format!("{e:?}"))
+		Self::Zbus(e)
 	}
 }
 
