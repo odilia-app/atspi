@@ -547,9 +547,6 @@ impl Peers {
 	///
 	/// This task listens for `NameOwnerChanged` signals and updates the list of peers accordingly.
 	///
-	/// # executor
-	/// The task is spawned on the executor of the `zbus::Connection`.
-	///
 	/// # Note
 	/// This function is called internally by `AccessibilityConnection::new()`.
 	#[allow(clippy::too_many_lines)]
@@ -558,9 +555,10 @@ impl Peers {
 		// This is necessary because the async task needs to own these values.
 		let peers = self.clone();
 		let conn = conn.clone();
-		let executor = conn.executor().clone();
 
-		executor.spawn(async move {
+		// Keep the existing listener layout until the refactor in #399.
+		#[rustfmt::skip]
+		let listener = async move {
     		let dbus_proxy = match DBusProxy::new(&conn).await {
     			Ok(proxy) => proxy,
     			#[allow(unused_variables)]
@@ -686,8 +684,14 @@ impl Peers {
 				#[cfg(feature = "tracing")]
 				tracing::warn!("Peer listener task stopped, clearing peers list.");
 				peers.clear();
-			}, "PeerListenerTask")
-			.detach();
+		};
+
+		#[cfg(feature = "tokio")]
+		if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+			runtime.spawn(listener);
+			return;
+		}
+		zruntime::spawn(listener).detach();
 	}
 
 	/// Clears the list of peers.
