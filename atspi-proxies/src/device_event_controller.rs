@@ -51,7 +51,7 @@
 //! ```
 
 use serde::{Deserialize, Serialize};
-use zbus::zvariant::Type;
+use zbus::Type;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[repr(u32)]
@@ -126,14 +126,14 @@ pub trait DeviceEventController {
 	/// `DeregisterDeviceEventListener` method
 	fn deregister_device_event_listener(
 		&self,
-		listener: &zbus::zvariant::ObjectPath<'_>,
+		listener: &zbus::ObjectPath<'_>,
 		types: EventType,
 	) -> zbus::Result<()>;
 
 	/// `DeregisterKeystrokeListener` method
 	fn deregister_keystroke_listener(
 		&self,
-		listener: &zbus::zvariant::ObjectPath<'_>,
+		listener: &zbus::ObjectPath<'_>,
 		keys: &[KeyDefinition<'_>],
 		mask: u32,
 		type_: EventType,
@@ -159,14 +159,14 @@ pub trait DeviceEventController {
 	/// `RegisterDeviceEventListener` method
 	fn register_device_event_listener(
 		&self,
-		listener: &zbus::zvariant::ObjectPath<'_>,
+		listener: &zbus::ObjectPath<'_>,
 		types: EventType,
 	) -> zbus::Result<bool>;
 
 	/// `RegisterKeystrokeListener` method
 	fn register_keystroke_listener(
 		&self,
-		listener: &zbus::zvariant::ObjectPath<'_>,
+		listener: &zbus::ObjectPath<'_>,
 		keys: &[KeyDefinition<'_>],
 		mask: u32,
 		type_: &[EventType],
