@@ -190,7 +190,10 @@ impl EventWrapperMessageConversion for KeyboardEvents {
 			ModifiersEvent::DBUS_MEMBER => {
 				Ok(KeyboardEvents::Modifiers(ModifiersEvent::from_message_unchecked(msg, hdr)?))
 			}
-			_ => Err(AtspiError::MemberMatch("No matching member for Keyboard".into())),
+			_ => Err(AtspiError::MemberMatch(format!(
+				"No matching member {member} for interface {}",
+				Self::DBUS_INTERFACE,
+			))),
 		}
 	}
 }
@@ -273,7 +276,10 @@ impl EventWrapperMessageConversion for MouseEvents {
 			ButtonEvent::DBUS_MEMBER => {
 				Ok(MouseEvents::Button(ButtonEvent::from_message_unchecked(msg, hdr)?))
 			}
-			_ => Err(AtspiError::MemberMatch("No matching member for Mouse".into())),
+			_ => Err(AtspiError::MemberMatch(format!(
+				"No matching member {member} for interface {}",
+				Self::DBUS_INTERFACE,
+			))),
 		}
 	}
 }
@@ -648,7 +654,10 @@ impl EventWrapperMessageConversion for DocumentEvents {
 			PageChangedEvent::DBUS_MEMBER => {
 				Ok(DocumentEvents::PageChanged(PageChangedEvent::from_message_unchecked(msg, hdr)?))
 			}
-			_ => Err(AtspiError::MemberMatch("No matching member for Document".into())),
+			_ => Err(AtspiError::MemberMatch(format!(
+				"No matching member {member} for interface {}",
+				Self::DBUS_INTERFACE,
+			))),
 		}
 	}
 }
@@ -1555,7 +1564,10 @@ impl EventWrapperMessageConversion for TerminalEvents {
 			CharWidthChangedEvent::DBUS_MEMBER => Ok(TerminalEvents::CharWidthChanged(
 				CharWidthChangedEvent::from_message_unchecked(msg, hdr)?,
 			)),
-			_ => Err(AtspiError::MemberMatch("No matching member for Terminal".into())),
+			_ => Err(AtspiError::MemberMatch(format!(
+				"No matching member {member} for interface {}",
+				Self::DBUS_INTERFACE,
+			))),
 		}
 	}
 }
@@ -1902,7 +1914,10 @@ impl EventWrapperMessageConversion for WindowEvents {
 			RestyleEvent::DBUS_MEMBER => {
 				Ok(WindowEvents::Restyle(RestyleEvent::from_message_unchecked(msg, hdr)?))
 			}
-			_ => Err(AtspiError::MemberMatch("No matching member for Window".into())),
+			_ => Err(AtspiError::MemberMatch(format!(
+				"No matching member {member} for interface {}",
+				Self::DBUS_INTERFACE,
+			))),
 		}
 	}
 }

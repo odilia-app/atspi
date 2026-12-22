@@ -761,7 +761,13 @@ macro_rules! event_wrapper_test_cases {
 				.unwrap();
 				// As above, the `msg.try_into()?` is provided through the `impl_from_dbus_message` macro.
 				let mod_type = <$iface_enum>::try_from(&fake_msg);
-        		assert_matches!(mod_type, Err(AtspiError::MemberMatch(_)), "Wrong kind of error");
+				let Err(AtspiError::MemberMatch(reason)) = mod_type else {
+					panic!("Wrong kind of error: {mod_type:?}");
+				};
+				assert!(
+					reason.contains("FakeFunctionLol"),
+					"The error should name the unknown member, got: {reason}"
+				);
 			}
 			#[cfg(feature = "zbus")]
 			#[test]
