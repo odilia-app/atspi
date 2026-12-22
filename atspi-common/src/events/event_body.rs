@@ -5,9 +5,18 @@ use serde::{
 };
 use zvariant::{ObjectPath, OwnedValue, Type, Value};
 
-/// Event body as used exclusively by 'Qt' toolkit.
+/// Event body as used by older versions of the 'Qt' toolkit.
 ///
 /// Signature:  "siiv(so)"
+///
+/// This is a legacy signature. Qt [now sends][commit] the same body as other toolkits,
+/// see [`EventBodyOwned`]. `atspi` still accepts this signature from older versions of Qt.
+///
+/// [commit]: https://code.qt.io/cgit/qt/qtbase.git/commit/?id=fdf87fdce1c8b926b1c1ee9254aa4b0fc1840d82
+#[deprecated(
+	note = "Qt now sends the standard AT-SPI2 event body. Use `EventBodyOwned` instead.",
+	since = "0.15.0"
+)]
 #[derive(Debug, Serialize, Deserialize, PartialEq, Type)]
 pub struct EventBodyQtOwned {
 	/// kind variant, used for specifying an event triple "object:state-changed:focused",
@@ -114,8 +123,8 @@ impl Serialize for Properties {
 /// AT-SPI2 protocol native event body type.
 ///
 /// All of the various signals in the AT-SPI2 protocol share this shape.
-/// Most toolkits and implementors emit this type, except for `Qt`, which has has its
-/// own type: [`EventBodyQtOwned`].
+/// Toolkits and implementors emit this type, except for older versions of `Qt`, which have
+/// their own type: [`EventBodyQtOwned`].
 ///
 /// Signature `(siiva{sv})`,
 #[cfg_attr(test, zbus_lockstep_macros::validate(signal: "PropertyChange"))]
@@ -273,6 +282,18 @@ impl Clone for EventBodyBorrowed<'_> {
 	}
 }
 
+/// Borrowed event body as used by older versions of the 'Qt' toolkit.
+///
+/// Signature:  "siiv(so)"
+///
+/// This is a legacy signature. Qt [now sends][commit] the same body as other toolkits,
+/// see [`EventBodyBorrowed`]. `atspi` still accepts this signature from older versions of Qt.
+///
+/// [commit]: https://code.qt.io/cgit/qt/qtbase.git/commit/?id=fdf87fdce1c8b926b1c1ee9254aa4b0fc1840d82
+#[deprecated(
+	note = "Qt now sends the standard AT-SPI2 event body. Use `EventBodyBorrowed` instead.",
+	since = "0.15.0"
+)]
 #[derive(Debug, Type, Deserialize, PartialEq)]
 pub struct EventBodyQtBorrowed<'m> {
 	/// kind variant, used for specifying an event triple "object:state-changed:focused",

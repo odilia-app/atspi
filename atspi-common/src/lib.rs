@@ -1,6 +1,7 @@
 #![deny(clippy::all, clippy::pedantic, clippy::cargo, unsafe_code, rustdoc::all)]
 #![allow(clippy::module_name_repetitions)]
 #![allow(clippy::multiple_crate_versions)]
+#![allow(deprecated)] // Older versions of Qt still send the deprecated `EventBodyQt*` signature
 
 //! # atspi-common
 //!
