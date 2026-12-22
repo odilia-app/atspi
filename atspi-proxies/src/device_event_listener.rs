@@ -46,6 +46,9 @@ use crate::device_event_controller::DeviceEvent;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.DeviceEventListener` interface.
+///
+/// Implemented by the AT client, to be notified of the device events it registered for.
 #[zbus::proxy(interface = "org.a11y.atspi.DeviceEventListener", assume_defaults = false)]
 #[deprecated(
 	since = "0.14.0",

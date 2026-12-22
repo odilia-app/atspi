@@ -87,6 +87,10 @@
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Value` interface.
+///
+/// Implemented by objects which represent a number in a range, such as sliders and
+/// progress bars. It provides the current value and its limits.
 #[zbus::proxy(interface = "org.a11y.atspi.Value", assume_defaults = false)]
 pub trait Value {
 	/// `CurrentValue` property

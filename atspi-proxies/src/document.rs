@@ -97,6 +97,10 @@ use crate::common::TextSelection;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/latest/source/src/proxy.rs#197-199>
+/// A handle for a remote object implementing the `org.a11y.atspi.Document` interface.
+///
+/// Implemented by document containers, such as web pages and word processor documents.
+/// It provides the attributes, locale and page information of the document as a whole.
 #[zbus::proxy(interface = "org.a11y.atspi.Document", assume_defaults = false)]
 pub trait Document {
 	/// `GetTextSelections` method

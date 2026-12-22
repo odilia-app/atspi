@@ -89,6 +89,10 @@ use atspi_common::object_ref::ObjectRefOwned;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Component` interface.
+///
+/// Implemented by objects with a visual representation. It provides methods to query
+/// their position, size and layer, to move and resize them, and to grab focus.
 #[zbus::proxy(interface = "org.a11y.atspi.Component", assume_defaults = false)]
 pub trait Component {
 	/// `Contains` method

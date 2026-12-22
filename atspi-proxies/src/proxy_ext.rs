@@ -1,3 +1,5 @@
+//! Conversions from an `AccessibleProxy` to the proxies of the other interfaces an object implements.
+
 use crate::{
 	accessible::AccessibleProxy, action::ActionProxy, application::ApplicationProxy,
 	cache::CacheProxy, collection::CollectionProxy, component::ComponentProxy,

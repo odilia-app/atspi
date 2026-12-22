@@ -88,6 +88,9 @@ use atspi_common::object_ref::ObjectRefOwned;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.TableCell` interface.
+///
+/// Implemented by the cells of a table. It provides the position, spans and headers of the cell.
 #[zbus::proxy(interface = "org.a11y.atspi.TableCell", assume_defaults = false)]
 pub trait TableCell {
 	/// `GetColumnHeaderCells` method

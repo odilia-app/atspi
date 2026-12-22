@@ -165,6 +165,10 @@ use crate::AtspiError;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Registry` interface.
+///
+/// The registry is the central AT-SPI2 daemon. Clients register with it for the events
+/// they want to receive.
 #[zbus::proxy(
 	interface = "org.a11y.atspi.Registry",
 	default_service = "org.a11y.atspi.Registry",
