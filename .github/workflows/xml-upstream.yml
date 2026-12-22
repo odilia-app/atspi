@@ -1,0 +1,27 @@
+name: XML matches upstream
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Weekly, Monday 06:00 UTC: runs on main branch so that we are always on top of changes.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+jobs:
+  xml-matches-upstream:
+    name: XML matches upstream at-spi2-core
+    runs-on: ubuntu-latest
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@v6
+      - name: Clone upstream at-spi2-core (main)
+        run: git clone --depth 1 --branch main https://gitlab.gnome.org/GNOME/at-spi2-core.git at-spi2-core
+      - name: Same set of *.xml file names
+        run: diff <(cd at-spi2-core/xml && ls *.xml) <(cd atspi-common/xml && ls *.xml)
+      - name: Same *.xml file contents
+        if: ${{ !cancelled() }}
+        working-directory: atspi-common/xml
+        run: ls *.xml | xargs -I{} diff -u ../../at-spi2-core/xml/{} {}
