@@ -107,6 +107,9 @@
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.EditableText` interface.
+///
+/// Implemented by editable text fields. It provides methods to modify their text content.
 #[zbus::proxy(interface = "org.a11y.atspi.EditableText", assume_defaults = false)]
 pub trait EditableText {
 	/// `CopyText` method

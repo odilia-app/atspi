@@ -1,7 +1,7 @@
 //! All proxy structures for communicating using AT-SPI.
 //! Each proxy uses a different interface for communication.
 
-#![deny(clippy::all, clippy::pedantic, clippy::cargo, unsafe_code, rustdoc::all)]
+#![deny(clippy::all, clippy::pedantic, clippy::cargo, unsafe_code, rustdoc::all, missing_docs)]
 #![allow(clippy::multiple_crate_versions)]
 #![allow(deprecated)] // Allow our deprecations - to not trip `cargo hack`
 

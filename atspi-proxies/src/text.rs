@@ -95,6 +95,10 @@ use crate::common::{ClipType, CoordType, Granularity};
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Text` interface.
+///
+/// Implemented by objects with text content. It provides methods to query the text, its
+/// attributes and its position, and to query and change the caret and text selections.
 #[zbus::proxy(interface = "org.a11y.atspi.Text", assume_defaults = false)]
 pub trait Text {
 	/// `AddSelection` method
