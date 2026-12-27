@@ -270,7 +270,7 @@ mod tests {
 
 	#[test]
 	fn validate_text_selection_signature() {
-		let selection_signature = method_args_signature!(member: "GetTextSelections", interface: "org.a11y.atspi.Document", argument: "selections");
+		let selection_signature = method_return_signature!(member: "GetTextSelections", interface: "org.a11y.atspi.Document");
 		let selection_signature_str = selection_signature.to_string();
 		let selection_signature = Signature::from_str(&selection_signature_str.as_str()[1..])
 			.expect("Valid signature pattern");
