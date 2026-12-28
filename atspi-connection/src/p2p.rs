@@ -706,6 +706,77 @@ impl Peers {
 	}
 }
 
+/// A change to the list of peers, resolved from a `NameOwnerChanged` signal.
+// Not used until the peer listener resolves its signals into actions.
+#[allow(dead_code)]
+#[derive(Debug, PartialEq, Eq)]
+enum PeerAction<'a> {
+	/// A unique name appeared on the bus.
+	InsertUnique(UniqueName<'a>),
+	/// A unique name left the bus.
+	RemoveUnique(UniqueName<'a>),
+	/// A well-known name appeared on the bus.
+	InsertWellKnown { name: WellKnownName<'a>, owner: UniqueName<'a> },
+	/// A well-known name left the bus.
+	RemoveWellKnown { name: WellKnownName<'a>, owner: UniqueName<'a> },
+	/// A well-known name received a new owner on the bus.
+	ReplaceOwner { name: WellKnownName<'a>, old_owner: UniqueName<'a>, new_owner: UniqueName<'a> },
+}
+
+#[allow(dead_code)]
+impl<'a> PeerAction<'a> {
+	/// Resolves the arguments of a `NameOwnerChanged` signal into a `PeerAction`.
+	///
+	/// Returns `None` for argument combinations that do not change the list of peers.
+	///
+	/// `NameOwnerChanged` table (U = Unique, W = Well-Known):
+	///
+	/// | Name | Old Owner | New Owner | Action            |
+	/// |------|-----------|-----------|-------------------|
+	/// |   U  |   None    |  Some(U)  | `InsertUnique`    |
+	/// |   U  |   Some(U) |    None   | `RemoveUnique`    |
+	/// |   W  |   None    |  Some(U)  | `InsertWellKnown` |
+	/// |   W  |   Some(U) |    None   | `RemoveWellKnown` |
+	/// |   W  |   Some(U) |  Some(U)  | `ReplaceOwner`    |
+	fn new(
+		name: &BusName<'a>,
+		old_owner: Option<&UniqueName<'a>>,
+		new_owner: Option<&UniqueName<'a>>,
+	) -> Option<Self> {
+		match (name, old_owner, new_owner) {
+			(BusName::Unique(unique_name), None, Some(new_owner)) => {
+				debug_assert_eq!(
+					new_owner, unique_name,
+					"When a name appears on the bus, the new owner must be the unique name itself."
+				);
+				Some(Self::InsertUnique(unique_name.clone()))
+			}
+			(BusName::Unique(unique_name), Some(old_owner), None) => {
+				debug_assert_eq!(
+					old_owner, unique_name,
+					"When a unique name is removed from the bus, the old owner must be the unique name itself."
+				);
+				Some(Self::RemoveUnique(unique_name.clone()))
+			}
+			(BusName::WellKnown(name), None, Some(owner)) => {
+				Some(Self::InsertWellKnown { name: name.clone(), owner: owner.clone() })
+			}
+			(BusName::WellKnown(name), Some(owner), None) => {
+				Some(Self::RemoveWellKnown { name: name.clone(), owner: owner.clone() })
+			}
+			(BusName::WellKnown(name), Some(old_owner), Some(new_owner)) => {
+				Some(Self::ReplaceOwner {
+					name: name.clone(),
+					old_owner: old_owner.clone(),
+					new_owner: new_owner.clone(),
+				})
+			}
+			// Unknown combination.
+			(_, _, _) => None,
+		}
+	}
+}
+
 /// Trait for P2P connection handling.
 pub trait P2P {
 	/// Returns a P2P connected `AccessibleProxy`for object, _if available_.\
@@ -979,5 +1050,86 @@ mod tests {
 				.collect();
 			assert_eq!(remaining, [":1.1", ":1.3"]);
 		});
+	}
+
+	fn unique(name: &'static str) -> UniqueName<'static> {
+		UniqueName::from_static_str_unchecked(name)
+	}
+
+	fn well_known(name: &'static str) -> WellKnownName<'static> {
+		WellKnownName::from_static_str_unchecked(name)
+	}
+
+	#[test]
+	fn unique_name_appearing_inserts_unique() {
+		let name = BusName::from(unique(":1.1"));
+		let action = PeerAction::new(&name, None, Some(&unique(":1.1")));
+		assert_eq!(action, Some(PeerAction::InsertUnique(unique(":1.1"))));
+	}
+
+	#[test]
+	fn unique_name_leaving_removes_unique() {
+		let name = BusName::from(unique(":1.1"));
+		let action = PeerAction::new(&name, Some(&unique(":1.1")), None);
+		assert_eq!(action, Some(PeerAction::RemoveUnique(unique(":1.1"))));
+	}
+
+	#[test]
+	fn unique_name_without_owners_is_no_action() {
+		let name = BusName::from(unique(":1.1"));
+		assert_eq!(PeerAction::new(&name, None, None), None);
+	}
+
+	#[test]
+	fn unique_name_changing_owner_is_no_action() {
+		let name = BusName::from(unique(":1.1"));
+		let action = PeerAction::new(&name, Some(&unique(":1.1")), Some(&unique(":1.2")));
+		assert_eq!(action, None);
+	}
+
+	#[test]
+	fn well_known_name_appearing_inserts_well_known() {
+		let name = BusName::from(well_known("org.example.App"));
+		let action = PeerAction::new(&name, None, Some(&unique(":1.1")));
+		assert_eq!(
+			action,
+			Some(PeerAction::InsertWellKnown {
+				name: well_known("org.example.App"),
+				owner: unique(":1.1"),
+			})
+		);
+	}
+
+	#[test]
+	fn well_known_name_leaving_removes_well_known() {
+		let name = BusName::from(well_known("org.example.App"));
+		let action = PeerAction::new(&name, Some(&unique(":1.1")), None);
+		assert_eq!(
+			action,
+			Some(PeerAction::RemoveWellKnown {
+				name: well_known("org.example.App"),
+				owner: unique(":1.1"),
+			})
+		);
+	}
+
+	#[test]
+	fn well_known_name_changing_owner_replaces_owner() {
+		let name = BusName::from(well_known("org.example.App"));
+		let action = PeerAction::new(&name, Some(&unique(":1.1")), Some(&unique(":1.2")));
+		assert_eq!(
+			action,
+			Some(PeerAction::ReplaceOwner {
+				name: well_known("org.example.App"),
+				old_owner: unique(":1.1"),
+				new_owner: unique(":1.2"),
+			})
+		);
+	}
+
+	#[test]
+	fn well_known_name_without_owners_is_no_action() {
+		let name = BusName::from(well_known("org.example.App"));
+		assert_eq!(PeerAction::new(&name, None, None), None);
 	}
 }
