@@ -587,7 +587,7 @@ impl Peers {
 
 			let Some(action) = PeerAction::new(&name, old.as_ref(), new.as_ref()) else {
 				debug!(
-					"`NameOwnerChanged` with name: {name} has unknown argument combination ({old:?}, {new:?})."
+					"Ignoring `NameOwnerChanged` for {name}: unknown owners ({old:?}, {new:?})."
 				);
 				continue;
 			};
@@ -604,32 +604,31 @@ impl Peers {
 				// Unique name left the bus.
 				PeerAction::RemoveUnique(unique_name) => {
 					peers.remove_unique(&unique_name);
-					info!(
-						"Peer with unique name: {unique_name} left the bus - removed from peer list."
-					);
+					info!("Removed unique name: {unique_name} from the peer list.");
 				}
 
 				// Well-known name appeared on the bus.
 				PeerAction::InsertWellKnown { name, owner } => {
 					match peers.insert_well_known(&name, &owner, &conn).await {
-						Ok(()) => info!("Well-known name: {name} with owner: {owner} inserted into the peer list."),
-						Err(err) => warn!("Failed to insert well-known name: {name} with owner: {owner} - {err}"),
+						Ok(()) => info!("Inserted {name} ({owner}) into the peer list."),
+						Err(err) => warn!("Failed to insert {name} ({owner}): {err}"),
 					}
 				}
 
 				// Well-known name left the bus.
 				PeerAction::RemoveWellKnown { name, owner } => {
 					peers.remove_well_known(&name, &owner);
-					info!(
-						"Well-known name: {name} with owner: {owner} removed from the peer list."
-					);
+					info!("Removed {name} ({owner}) from the peer list.");
 				}
 
 				// Well-known name received a new owner on the bus.
 				PeerAction::ReplaceOwner { name, old_owner, new_owner } => {
-					match peers.update_well_known_owner(&name, &old_owner, &new_owner, &conn).await {
-						Ok(()) => info!("Well-known name: {name} updated owner from: {old_owner} to: {new_owner}"),
-						Err(err) => warn!("Failed to update well-known name: {name} owner from: {old_owner} to: {new_owner} - {err}"),
+					match peers
+						.update_well_known_owner(&name, &old_owner, &new_owner, &conn)
+						.await
+					{
+						Ok(()) => info!("Updated owner of {name} from {old_owner} to {new_owner}."),
+						Err(err) => warn!("Failed to update owner of {name} to {new_owner}: {err}"),
 					}
 				}
 			}
