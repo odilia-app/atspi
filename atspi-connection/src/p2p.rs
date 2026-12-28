@@ -595,19 +595,15 @@ impl Peers {
 			match action {
 				// Application appeared on the bus.
 				PeerAction::InsertUnique(unique_name) => {
-					if let Ok(()) = peers.insert_unique(&unique_name, &conn).await.inspect_err(
-						|err| {
-							warn!("Failed to insert unique name: {unique_name}: {err}");
-						},
-					) {
-						info!("Inserted unique name: {unique_name} into the peer list.");
+					match peers.insert_unique(&unique_name, &conn).await {
+						Ok(()) => info!("Inserted unique name: {unique_name} into the peer list."),
+						Err(err) => warn!("Failed to insert unique name: {unique_name}: {err}"),
 					}
 				}
 
 				// Unique name left the bus.
 				PeerAction::RemoveUnique(unique_name) => {
 					peers.remove_unique(&unique_name);
-
 					info!(
 						"Peer with unique name: {unique_name} left the bus - removed from peer list."
 					);
@@ -615,31 +611,25 @@ impl Peers {
 
 				// Well-known name appeared on the bus.
 				PeerAction::InsertWellKnown { name, owner } => {
-					if let Ok(()) = peers.insert_well_known(&name, &owner, &conn).await.inspect_err(
-						|err| {
-							warn!("Failed to insert well-known name: {name} with owner: {owner} - {err}");
-						},
-					) {
-						info!("Well-known name: {name} with owner: {owner} inserted into the peer list.");
+					match peers.insert_well_known(&name, &owner, &conn).await {
+						Ok(()) => info!("Well-known name: {name} with owner: {owner} inserted into the peer list."),
+						Err(err) => warn!("Failed to insert well-known name: {name} with owner: {owner} - {err}"),
 					}
 				}
 
 				// Well-known name left the bus.
 				PeerAction::RemoveWellKnown { name, owner } => {
 					peers.remove_well_known(&name, &owner);
-
-					info!("Well-known name: {name} with owner: {owner} removed from the peer list.");
+					info!(
+						"Well-known name: {name} with owner: {owner} removed from the peer list."
+					);
 				}
 
 				// Well-known name received a new owner on the bus.
 				PeerAction::ReplaceOwner { name, old_owner, new_owner } => {
-					if let Ok(()) = peers
-						.update_well_known_owner(&name, &old_owner, &new_owner, &conn)
-						.await
-						.inspect_err(|err| {
-							warn!("Failed to update well-known name: {name} owner from: {old_owner} to: {new_owner} - {err}");
-						}) {
-						info!("Well-known name: {name} updated owner from: {old_owner} to: {new_owner}");
+					match peers.update_well_known_owner(&name, &old_owner, &new_owner, &conn).await {
+						Ok(()) => info!("Well-known name: {name} updated owner from: {old_owner} to: {new_owner}"),
+						Err(err) => warn!("Failed to update well-known name: {name} owner from: {old_owner} to: {new_owner} - {err}"),
 					}
 				}
 			}
