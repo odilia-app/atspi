@@ -285,16 +285,12 @@ impl BusNameExt for BusName<'_> {
 			.build()
 			.await?;
 
-		application_proxy
-			.get_application_bus_address()
-			.await
-			.map_err(|e| {
-				AtspiError::Owned(format!("Failed to get application bus address for {self}: {e}"))
-			})
-			.and_then(|address| {
-				Address::try_from(address.as_str())
-					.map_err(|_| AtspiError::ParseError("Invalid address string"))
-			})
+		let address = application_proxy.get_application_bus_address().await.map_err(|e| {
+			AtspiError::Owned(format!("Failed to get application bus address for {self}: {e}"))
+		})?;
+
+		Address::try_from(address.as_str())
+			.map_err(|_| AtspiError::ParseError("Invalid address string"))
 	}
 }
 
