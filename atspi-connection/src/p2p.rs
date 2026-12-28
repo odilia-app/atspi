@@ -486,15 +486,15 @@ impl Peers {
 		};
 
 		let mut peers = self.peers.lock().expect("lock already held by current thread");
-		if let Some(existing_peer) = peers.iter_mut().find(|p| {
+		let Some(existing_peer) = peers.iter_mut().find(|p| {
 			p.well_known_name() == well_known_name.as_ref() && p.unique_name() == &old_name_owner
-		}) {
-			*existing_peer = peer;
-		} else {
+		}) else {
 			return Err(AtspiError::Owned(format!(
 				"Owner swap failed: {well_known_name:?} with owner {old_name_owner} not found"
 			)));
-		}
+		};
+
+		*existing_peer = peer;
 		Ok(())
 	}
 
