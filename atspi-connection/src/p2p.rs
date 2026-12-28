@@ -37,7 +37,20 @@ use zbus::{
 };
 
 #[cfg(feature = "tracing")]
-use tracing::{debug, info, warn};
+use tracing::{debug, error, info, warn};
+
+/// Stands in for the `tracing` macros when the `tracing` feature is disabled.
+///
+/// `format_args!` checks the message and uses its arguments, so call sites need neither
+/// a `cfg` attribute nor an `unused_variables` exemption. Nothing is formatted at runtime.
+#[cfg(not(feature = "tracing"))]
+macro_rules! noop_log {
+	($($arg:tt)*) => {{
+		let _ = format_args!($($arg)*);
+	}};
+}
+#[cfg(not(feature = "tracing"))]
+use {noop_log as debug, noop_log as error, noop_log as info, noop_log as warn};
 
 use crate::AtspiResult;
 
@@ -549,20 +562,14 @@ impl Peers {
 	async fn listener_task(peers: Self, conn: zbus::Connection) {
 		let dbus_proxy = match DBusProxy::new(&conn).await {
 			Ok(proxy) => proxy,
-			#[allow(unused_variables)]
 			Err(err) => {
-				// `err` use depends on `tracing`, so allow(unused_variables)
-				#[cfg(feature = "tracing")]
-				tracing::error!("Failed to create DBusProxy for peer listener: {err}");
+				error!("Failed to create DBusProxy for peer listener: {err}");
 				return;
 			}
 		};
 
-		let Ok(mut name_owner_changed_stream) = dbus_proxy
-			.receive_name_owner_changed()
-			.await
-			.inspect_err(|#[allow(unused_variables)] err| {
-				#[cfg(feature = "tracing")]
+		let Ok(mut name_owner_changed_stream) =
+			dbus_proxy.receive_name_owner_changed().await.inspect_err(|err| {
 				debug!("Failed to receive `NameOwnerChanged` stream: {err}");
 			})
 		else {
@@ -571,8 +578,7 @@ impl Peers {
 
 		while let Some(name_owner_event) = name_owner_changed_stream.next().await {
 			let Ok(args) = name_owner_event.args() else {
-				#[cfg(feature = "tracing")]
-				tracing::debug!("Received name owner changed event without args, skipping.");
+				debug!("Received name owner changed event without args, skipping.");
 				continue;
 			};
 			let name = args.name().clone();
@@ -580,7 +586,6 @@ impl Peers {
 			let old = args.old_owner().clone();
 
 			let Some(action) = PeerAction::new(&name, old.as_ref(), new.as_ref()) else {
-				#[cfg(feature = "tracing")]
 				debug!(
 					"`NameOwnerChanged` with name: {name} has unknown argument combination ({old:?}, {new:?})."
 				);
@@ -591,12 +596,10 @@ impl Peers {
 				// Application appeared on the bus.
 				PeerAction::InsertUnique(unique_name) => {
 					if let Ok(()) = peers.insert_unique(&unique_name, &conn).await.inspect_err(
-						|#[allow(unused_variables)] err| {
-							#[cfg(feature = "tracing")]
+						|err| {
 							warn!("Failed to insert unique name: {unique_name}: {err}");
 						},
 					) {
-						#[cfg(feature = "tracing")]
 						info!("Inserted unique name: {unique_name} into the peer list.");
 					}
 				}
@@ -605,7 +608,6 @@ impl Peers {
 				PeerAction::RemoveUnique(unique_name) => {
 					peers.remove_unique(&unique_name);
 
-					#[cfg(feature = "tracing")]
 					info!(
 						"Peer with unique name: {unique_name} left the bus - removed from peer list."
 					);
@@ -614,12 +616,10 @@ impl Peers {
 				// Well-known name appeared on the bus.
 				PeerAction::InsertWellKnown { name, owner } => {
 					if let Ok(()) = peers.insert_well_known(&name, &owner, &conn).await.inspect_err(
-						|#[allow(unused_variables)] err| {
-							#[cfg(feature = "tracing")]
+						|err| {
 							warn!("Failed to insert well-known name: {name} with owner: {owner} - {err}");
 						},
 					) {
-						#[cfg(feature = "tracing")]
 						info!("Well-known name: {name} with owner: {owner} inserted into the peer list.");
 					}
 				}
@@ -628,7 +628,6 @@ impl Peers {
 				PeerAction::RemoveWellKnown { name, owner } => {
 					peers.remove_well_known(&name, &owner);
 
-					#[cfg(feature = "tracing")]
 					info!("Well-known name: {name} with owner: {owner} removed from the peer list.");
 				}
 
@@ -637,19 +636,16 @@ impl Peers {
 					if let Ok(()) = peers
 						.update_well_known_owner(&name, &old_owner, &new_owner, &conn)
 						.await
-						.inspect_err(|#[allow(unused_variables)] err| {
-							#[cfg(feature = "tracing")]
+						.inspect_err(|err| {
 							warn!("Failed to update well-known name: {name} owner from: {old_owner} to: {new_owner} - {err}");
 						}) {
-						#[cfg(feature = "tracing")]
 						info!("Well-known name: {name} updated owner from: {old_owner} to: {new_owner}");
 					}
 				}
 			}
 		} // End of while loop
 
-		#[cfg(feature = "tracing")]
-		tracing::warn!("Peer listener task stopped, clearing peers list.");
+		warn!("Peer listener task stopped, clearing peers list.");
 		peers.clear();
 	}
 
