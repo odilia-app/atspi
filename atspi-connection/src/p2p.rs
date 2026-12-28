@@ -138,11 +138,10 @@ impl Peer {
 			.await?
 			.into_iter()
 			.filter_map(|name| {
-				if let BusName::WellKnown(well_known_name) = name.clone().inner() {
-					Some(OwnedWellKnownName::from(well_known_name.clone()))
-				} else {
-					None
-				}
+				let BusName::WellKnown(well_known_name) = name.inner() else {
+					return None;
+				};
+				Some(OwnedWellKnownName::from(well_known_name.clone()))
 			})
 			.collect();
 
