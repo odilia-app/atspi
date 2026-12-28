@@ -368,18 +368,19 @@ impl Peers {
 
 			// Get the application bus address
 			// aka: Does the application support P2P connections?
-			if let Ok(address) = application_proxy.get_application_bus_address().await {
-				let Some(name) = app.name() else {
-					continue;
-				};
-				let bus_name = BusName::from(name.clone());
+			let Ok(address) = application_proxy.get_application_bus_address().await else {
+				continue;
+			};
+			let Some(name) = app.name() else {
+				continue;
+			};
+			let bus_name = BusName::from(name.clone());
 
-				match Peer::try_new(bus_name, address.as_str(), conn).await {
-					Ok(peer) => peers.push(peer),
+			match Peer::try_new(bus_name, address.as_str(), conn).await {
+				Ok(peer) => peers.push(peer),
 
-					Err(e) => {
-						warn_or_eprintln!("Failed to create peer for {app_name:?}: {e}");
-					}
+				Err(e) => {
+					warn_or_eprintln!("Failed to create peer for {app_name:?}: {e}");
 				}
 			}
 		}
