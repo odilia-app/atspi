@@ -339,37 +339,15 @@ impl Peers {
 			// snap-confined application whose AppArmor profile denies
 			// `org.a11y.atspi.Accessible.GetInterfaces` to unconfined peers).
 			// Skip it instead of failing the whole initialization; this mirrors
-			// the tolerance below for `get_application_bus_address` and
-			// `Peer::try_new`.
-			let accessible_proxy = match app.as_accessible_proxy(conn).await {
-				Ok(proxy) => proxy,
-
+			// the tolerance below for `Peer::try_new`.
+			let address = match Self::application_bus_address(&app, conn).await {
+				Ok(Some(address)) => address,
+				// The application does not support P2P connections.
+				Ok(None) => continue,
 				Err(e) => {
 					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
 					continue;
 				}
-			};
-			let proxies = match accessible_proxy.proxies().await {
-				Ok(proxies) => proxies,
-
-				Err(e) => {
-					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
-					continue;
-				}
-			};
-			let application_proxy = match proxies.application().await {
-				Ok(application) => application,
-
-				Err(e) => {
-					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
-					continue;
-				}
-			};
-
-			// Get the application bus address
-			// aka: Does the application support P2P connections?
-			let Ok(address) = application_proxy.get_application_bus_address().await else {
-				continue;
 			};
 			let Some(name) = app.name() else {
 				continue;
@@ -386,6 +364,19 @@ impl Peers {
 		}
 
 		Ok(Peers { peers: Arc::new(Mutex::new(peers)) })
+	}
+
+	/// Returns the P2P bus address of an application, or `None` if it does not have one.
+	async fn application_bus_address(
+		app: &ObjectRefOwned,
+		conn: &zbus::Connection,
+	) -> AtspiResult<Option<String>> {
+		let accessible_proxy = app.as_accessible_proxy(conn).await?;
+		let proxies = accessible_proxy.proxies().await?;
+		let application_proxy = proxies.application().await?;
+
+		// Does the application support P2P connections?
+		Ok(application_proxy.get_application_bus_address().await.ok())
 	}
 
 	/// Returns a [`Peer`] by its bus name.
