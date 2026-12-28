@@ -396,6 +396,17 @@ impl Peers {
 		matched.cloned()
 	}
 
+	/// Returns the P2P connection of the [`Peer`] with the given bus name, if there is one.
+	fn connection_for(&self, bus_name: &BusName<'_>) -> Option<zbus::Connection> {
+		let peers = self.peers.lock().expect("lock already held by current thread");
+
+		// `Connection` has a cheap `Arc` clone.
+		peers
+			.iter()
+			.find(|peer| peer.matches_name(bus_name))
+			.map(|peer| peer.connection().clone())
+	}
+
 	/// Returns the inner `Arc<Mutex<Vec<Peer>>>`.
 	fn inner(&self) -> Arc<Mutex<Vec<Peer>>> {
 		Arc::clone(&self.peers)
@@ -780,16 +791,7 @@ impl P2P for crate::AccessibilityConnection {
 		let name = OwnedUniqueName::from(name);
 		let path = obj.path();
 
-		let conn = self
-			.peers
-			.peers
-			.lock()
-			.expect("lock already held by current thread")
-			.iter()
-			.find_map(
-				|peer| if &name == peer.unique_name() { Some(peer.connection()) } else { None },
-			)
-			.cloned(); // Connection has a cheap `Arc` clone.
+		let conn = self.peers.connection_for(&BusName::Unique(name.as_ref()));
 
 		// Use p2p-connection or fall-back bus connection.
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
@@ -830,21 +832,7 @@ impl P2P for crate::AccessibilityConnection {
 		name: &BusName<'_>,
 	) -> AtspiResult<AccessibleProxy<'_>> {
 		// Look up peer by bus name
-		let conn = self
-			.peers
-			.peers
-			.lock()
-			.expect("lock already held by current thread")
-			.iter()
-			.find_map(|peer| {
-				// If sought-after peer is found, only get the  `Connection`.
-				if peer.matches_name(name) {
-					Some(peer.connection())
-				} else {
-					None
-				}
-			})
-			.cloned();
+		let conn = self.peers.connection_for(name);
 
 		// Use p2p-connection or fall-back bus connection.
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
