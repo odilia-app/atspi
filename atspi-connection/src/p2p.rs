@@ -493,8 +493,8 @@ impl Peers {
 			*existing_peer = peer;
 		} else {
 			return Err(AtspiError::Owned(format!(
-                "Owner swap failed: well-known name {well_known_name:?} with owner: {old_name_owner} not found"
-            )));
+				"Owner swap failed: {well_known_name:?} with owner {old_name_owner} not found"
+			)));
 		}
 		Ok(())
 	}
