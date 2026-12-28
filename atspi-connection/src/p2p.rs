@@ -521,6 +521,67 @@ impl Peers {
 		Ok(())
 	}
 
+	/// Updates the list of peers according to a `NameOwnerChanged` signal.
+	async fn update_peer_list(
+		&self,
+		name_owner_event: &zbus::fdo::NameOwnerChanged,
+		conn: &zbus::Connection,
+	) {
+		let Ok(args) = name_owner_event.args() else {
+			debug!("Received name owner changed event without args, skipping.");
+			return;
+		};
+		let name = args.name().clone();
+		let new = args.new_owner().clone();
+		let old = args.old_owner().clone();
+
+		let Some(action) = PeerAction::new(&name, old.as_ref(), new.as_ref()) else {
+			debug!("Ignoring `NameOwnerChanged` for {name}: unknown owners ({old:?}, {new:?}).");
+			return;
+		};
+
+		match action {
+			// Application appeared on the bus.
+			PeerAction::InsertUnique(unique_name) => {
+				match self.insert_unique(&unique_name, conn).await {
+					Ok(()) => info!("Inserted unique name: {unique_name} into the peer list."),
+					Err(err) => warn!("Failed to insert unique name: {unique_name}: {err}"),
+				}
+			}
+
+			// Unique name left the bus.
+			PeerAction::RemoveUnique(unique_name) => {
+				self.remove_unique(&unique_name);
+				info!("Removed unique name: {unique_name} from the peer list.");
+			}
+
+			// Well-known name appeared on the bus.
+			PeerAction::InsertWellKnown { name, owner } => {
+				match self.insert_well_known(&name, &owner, conn).await {
+					Ok(()) => info!("Inserted {name} ({owner}) into the peer list."),
+					Err(err) => warn!("Failed to insert {name} ({owner}): {err}"),
+				}
+			}
+
+			// Well-known name left the bus.
+			PeerAction::RemoveWellKnown { name, owner } => {
+				self.remove_well_known(&name, &owner);
+				info!("Removed {name} ({owner}) from the peer list.");
+			}
+
+			// Well-known name received a new owner on the bus.
+			PeerAction::ReplaceOwner { name, old_owner, new_owner } => {
+				match self
+					.update_well_known_owner(&name, &old_owner, &new_owner, conn)
+					.await
+				{
+					Ok(()) => info!("Updated owner of {name} from {old_owner} to {new_owner}."),
+					Err(err) => warn!("Failed to update owner of {name} to {new_owner}: {err}"),
+				}
+			}
+		}
+	}
+
 	async fn listener_task(peers: Self, conn: zbus::Connection) {
 		let dbus_proxy = match DBusProxy::new(&conn).await {
 			Ok(proxy) => proxy,
@@ -539,62 +600,8 @@ impl Peers {
 		};
 
 		while let Some(name_owner_event) = name_owner_changed_stream.next().await {
-			let Ok(args) = name_owner_event.args() else {
-				debug!("Received name owner changed event without args, skipping.");
-				continue;
-			};
-			let name = args.name().clone();
-			let new = args.new_owner().clone();
-			let old = args.old_owner().clone();
-
-			let Some(action) = PeerAction::new(&name, old.as_ref(), new.as_ref()) else {
-				debug!(
-					"Ignoring `NameOwnerChanged` for {name}: unknown owners ({old:?}, {new:?})."
-				);
-				continue;
-			};
-
-			match action {
-				// Application appeared on the bus.
-				PeerAction::InsertUnique(unique_name) => {
-					match peers.insert_unique(&unique_name, &conn).await {
-						Ok(()) => info!("Inserted unique name: {unique_name} into the peer list."),
-						Err(err) => warn!("Failed to insert unique name: {unique_name}: {err}"),
-					}
-				}
-
-				// Unique name left the bus.
-				PeerAction::RemoveUnique(unique_name) => {
-					peers.remove_unique(&unique_name);
-					info!("Removed unique name: {unique_name} from the peer list.");
-				}
-
-				// Well-known name appeared on the bus.
-				PeerAction::InsertWellKnown { name, owner } => {
-					match peers.insert_well_known(&name, &owner, &conn).await {
-						Ok(()) => info!("Inserted {name} ({owner}) into the peer list."),
-						Err(err) => warn!("Failed to insert {name} ({owner}): {err}"),
-					}
-				}
-
-				// Well-known name left the bus.
-				PeerAction::RemoveWellKnown { name, owner } => {
-					peers.remove_well_known(&name, &owner);
-					info!("Removed {name} ({owner}) from the peer list.");
-				}
-
-				// Well-known name received a new owner on the bus.
-				PeerAction::ReplaceOwner { name, old_owner, new_owner } => {
-					match peers
-						.update_well_known_owner(&name, &old_owner, &new_owner, &conn)
-						.await
-					{
-						Ok(()) => info!("Updated owner of {name} from {old_owner} to {new_owner}."),
-						Err(err) => warn!("Failed to update owner of {name} to {new_owner}: {err}"),
-					}
-				}
-			}
-		} // End of while loop
+			peers.update_peer_list(&name_owner_event, &conn).await;
+		}
 
 		warn!("Peer listener task stopped, clearing peers list.");
 		peers.clear();
