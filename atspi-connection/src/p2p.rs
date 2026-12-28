@@ -52,6 +52,14 @@ macro_rules! noop_log {
 #[cfg(not(feature = "tracing"))]
 use {noop_log as debug, noop_log as error, noop_log as info, noop_log as warn};
 
+// Warns through `tracing`, or on stderr in debug builds without it.
+#[cfg(not(any(feature = "tracing", debug_assertions)))]
+use noop_log as warn_or_eprintln;
+#[cfg(all(debug_assertions, not(feature = "tracing")))]
+use std::eprintln as warn_or_eprintln;
+#[cfg(feature = "tracing")]
+use tracing::warn as warn_or_eprintln;
+
 use crate::AtspiResult;
 
 /// Represents a peer with the name, path and connection for the P2P peer.
@@ -334,75 +342,36 @@ impl Peers {
 			let accessible_proxy = match app.as_accessible_proxy(conn).await {
 				Ok(proxy) => proxy,
 
-				#[cfg(feature = "tracing")]
 				Err(e) => {
-					tracing::warn!(
+					warn_or_eprintln!(
 						"Skipping inaccessible application {:?}: {}",
 						app.name_as_str(),
 						e
 					);
-					continue;
-				}
-
-				#[cfg(all(debug_assertions, not(feature = "tracing")))]
-				Err(e) => {
-					eprintln!("Skipping inaccessible application {:?}: {}", app.name_as_str(), e);
-					continue;
-				}
-
-				#[cfg(not(any(feature = "tracing", debug_assertions)))]
-				Err(_) => {
-					// Ignore inaccessible application
 					continue;
 				}
 			};
 			let proxies = match accessible_proxy.proxies().await {
 				Ok(proxies) => proxies,
 
-				#[cfg(feature = "tracing")]
 				Err(e) => {
-					tracing::warn!(
+					warn_or_eprintln!(
 						"Skipping inaccessible application {:?}: {}",
 						app.name_as_str(),
 						e
 					);
-					continue;
-				}
-
-				#[cfg(all(debug_assertions, not(feature = "tracing")))]
-				Err(e) => {
-					eprintln!("Skipping inaccessible application {:?}: {}", app.name_as_str(), e);
-					continue;
-				}
-
-				#[cfg(not(any(feature = "tracing", debug_assertions)))]
-				Err(_) => {
-					// Ignore inaccessible application
 					continue;
 				}
 			};
 			let application_proxy = match proxies.application().await {
 				Ok(application) => application,
 
-				#[cfg(feature = "tracing")]
 				Err(e) => {
-					tracing::warn!(
+					warn_or_eprintln!(
 						"Skipping inaccessible application {:?}: {}",
 						app.name_as_str(),
 						e
 					);
-					continue;
-				}
-
-				#[cfg(all(debug_assertions, not(feature = "tracing")))]
-				Err(e) => {
-					eprintln!("Skipping inaccessible application {:?}: {}", app.name_as_str(), e);
-					continue;
-				}
-
-				#[cfg(not(any(feature = "tracing", debug_assertions)))]
-				Err(_) => {
-					// Ignore inaccessible application
 					continue;
 				}
 			};
@@ -418,19 +387,12 @@ impl Peers {
 				match Peer::try_new(bus_name, address.as_str(), conn).await {
 					Ok(peer) => peers.push(peer),
 
-					#[cfg(feature = "tracing")]
 					Err(e) => {
-						tracing::warn!("Failed to create peer for {:?}: {}", app.name_as_str(), e);
-					}
-
-					#[cfg(all(debug_assertions, not(feature = "tracing")))]
-					Err(e) => {
-						eprintln!("Failed to create peer for {:?}: {}", app.name_as_str(), e);
-					}
-
-					#[cfg(not(any(feature = "tracing", debug_assertions)))]
-					Err(_) => {
-						// Ignore error creating peer
+						warn_or_eprintln!(
+							"Failed to create peer for {:?}: {}",
+							app.name_as_str(),
+							e
+						);
 					}
 				}
 			}
