@@ -333,6 +333,8 @@ impl Peers {
 		let mut peers = Vec::with_capacity(accessible_applications.len());
 
 		for app in accessible_applications {
+			let app_name = app.name_as_str();
+
 			// An application may refuse to answer our queries (e.g. a
 			// snap-confined application whose AppArmor profile denies
 			// `org.a11y.atspi.Accessible.GetInterfaces` to unconfined peers).
@@ -343,11 +345,7 @@ impl Peers {
 				Ok(proxy) => proxy,
 
 				Err(e) => {
-					warn_or_eprintln!(
-						"Skipping inaccessible application {:?}: {}",
-						app.name_as_str(),
-						e
-					);
+					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
 					continue;
 				}
 			};
@@ -355,11 +353,7 @@ impl Peers {
 				Ok(proxies) => proxies,
 
 				Err(e) => {
-					warn_or_eprintln!(
-						"Skipping inaccessible application {:?}: {}",
-						app.name_as_str(),
-						e
-					);
+					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
 					continue;
 				}
 			};
@@ -367,11 +361,7 @@ impl Peers {
 				Ok(application) => application,
 
 				Err(e) => {
-					warn_or_eprintln!(
-						"Skipping inaccessible application {:?}: {}",
-						app.name_as_str(),
-						e
-					);
+					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
 					continue;
 				}
 			};
@@ -388,11 +378,7 @@ impl Peers {
 					Ok(peer) => peers.push(peer),
 
 					Err(e) => {
-						warn_or_eprintln!(
-							"Failed to create peer for {:?}: {}",
-							app.name_as_str(),
-							e
-						);
+						warn_or_eprintln!("Failed to create peer for {app_name:?}: {e}");
 					}
 				}
 			}
