@@ -6,3 +6,6 @@ ensure_rustup_installed
 ensure_clippy_installed
 
 check_clippy
+check_tests
+check_docs
+check_typos
