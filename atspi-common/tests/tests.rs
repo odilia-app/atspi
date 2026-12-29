@@ -1,11 +1,45 @@
+use assert_matches::assert_matches;
 use atspi_common::events::cache::{AddAccessibleEvent, RemoveAccessibleEvent};
 use atspi_common::events::CacheEvents;
 use atspi_common::events::Event;
-use atspi_common::{CacheItem, ObjectRef};
+use atspi_common::{AtspiError, CacheItem, ObjectRef};
 use atspi_connection::AccessibilityConnection;
 use std::time::Duration;
 use tokio_stream::StreamExt;
 use zbus::Message;
+
+fn remove_accessible_signal() -> zbus::message::Builder<'static> {
+	Message::signal("/org/a11y/atspi/cache", "org.a11y.atspi.Cache", "RemoveAccessible")
+		.sender(":1.1")
+}
+
+#[test]
+fn remove_accessible_accepts_fields_and_a_single_structure() {
+	let removed = ObjectRef::from_static_str_unchecked(":1.42", "/test/child");
+	let fields = remove_accessible_signal().build(&removed).unwrap();
+	let structure = remove_accessible_signal().build(&(&removed,)).unwrap();
+
+	for msg in [&fields, &structure] {
+		let direct = RemoveAccessibleEvent::try_from(msg).unwrap();
+		assert_eq!(direct.node_removed, removed);
+		let cache = CacheEvents::try_from(msg).unwrap();
+		assert_eq!(cache, CacheEvents::Remove(direct));
+		assert_eq!(Event::try_from(msg).unwrap(), Event::Cache(cache));
+	}
+}
+
+#[test]
+fn remove_accessible_rejects_invalid_signatures() {
+	let removed = ObjectRef::from_static_str_unchecked(":1.42", "/test/child");
+	let extra_nesting = remove_accessible_signal().build(&((&removed,),)).unwrap();
+	let extra_argument = remove_accessible_signal().build(&(&removed, 42_u32)).unwrap();
+
+	for msg in [&extra_nesting, &extra_argument] {
+		assert_matches!(RemoveAccessibleEvent::try_from(msg), Err(AtspiError::SignatureMatch(_)));
+		assert_matches!(CacheEvents::try_from(msg), Err(AtspiError::SignatureMatch(_)));
+		assert_matches!(Event::try_from(msg), Err(AtspiError::SignatureMatch(_)));
+	}
+}
 
 #[tokio::test]
 async fn test_recv_remove_accessible() {

@@ -1306,6 +1306,7 @@ impl EventWrapperMessageConversion for CacheEvents {
 				}
 			}
 			RemoveAccessibleEvent::DBUS_MEMBER => {
+				RemoveAccessibleEvent::validate_body(msg)?;
 				Ok(CacheEvents::Remove(RemoveAccessibleEvent::from_message_unchecked(msg, hdr)?))
 			}
 			_ => Err(AtspiError::MemberMatch(format!(
