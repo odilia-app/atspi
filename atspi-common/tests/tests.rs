@@ -121,11 +121,9 @@ async fn test_recv_add_accessible() {
 	}
 }
 
-// It appears to be common practice to send the `Cache` signals with the
-// body sent unmarshalled - with outer parentheses. This is a test to ensure
-// that we can handle that case.
+// GTK 4 sends the whole CacheItem as a single D-Bus structure argument.
 #[tokio::test]
-async fn test_recv_add_accessible_unmarshalled_body() {
+async fn test_recv_add_accessible_as_single_structure() {
 	let atspi = AccessibilityConnection::new().await.unwrap();
 	atspi.register_event::<AddAccessibleEvent>().await.unwrap();
 	let unique_bus_name = atspi.connection().unique_name().unwrap();
@@ -142,14 +140,19 @@ async fn test_recv_add_accessible_unmarshalled_body() {
 
 		Message::signal(path, iface, member)
 			.sender(unique_bus_name.clone())
-			.build(&(add_body)) // <--- Note the unmarshalled body
+			.build(&(add_body,))
 			.unwrap()
 	};
 
 	assert_eq!(
 		msg.body().signature(),
-		&zbus_lockstep::signal_body_type_signature!("AddAccessible")
+		&zbus::Signature::structure([zbus_lockstep::signal_body_type_signature!("AddAccessible")])
 	);
+
+	let direct = AddAccessibleEvent::try_from(&msg).unwrap();
+	let cache = CacheEvents::try_from(&msg).unwrap();
+	assert_eq!(cache, CacheEvents::Add(direct));
+	assert_eq!(Event::try_from(&msg).unwrap(), Event::Cache(cache));
 
 	atspi
 		.connection()
