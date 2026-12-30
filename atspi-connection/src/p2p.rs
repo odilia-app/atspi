@@ -19,9 +19,7 @@
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
-	accessible::AccessibleProxy,
-	application::{self, ApplicationProxy},
-	proxy_ext::ProxyExt,
+	accessible::AccessibleProxy, application::ApplicationProxy, proxy_ext::ProxyExt,
 };
 use futures_lite::stream::StreamExt;
 use std::{
@@ -291,30 +289,6 @@ impl Peer {
 	}
 }
 
-// A trait is needed to extend functionality on `BusName` for P2P address lookup.
-pub(crate) trait BusNameExt {
-	/// Looks up a `BusName`'s P2P address, if available.
-	async fn get_p2p_address(&self, conn: &zbus::Connection) -> AtspiResult<Address>;
-}
-
-impl BusNameExt for BusName<'_> {
-	async fn get_p2p_address(&self, conn: &zbus::Connection) -> AtspiResult<Address> {
-		// This relies on the default path for `ApplicationProxy`.
-		let application_proxy = application::ApplicationProxy::builder(conn)
-			.destination(self)
-			.cache_properties(CacheProperties::No)
-			.build()
-			.await?;
-
-		let address = application_proxy.get_application_bus_address().await.map_err(|e| {
-			AtspiError::Owned(format!("Failed to get application bus address for {self}: {e}"))
-		})?;
-
-		Address::try_from(address.as_str())
-			.map_err(|_| AtspiError::ParseError("Invalid address string"))
-	}
-}
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Peers {
 	peers: Arc<Mutex<Vec<Peer>>>,
@@ -425,47 +399,8 @@ impl Peers {
 		});
 	}
 
-	/// Update a `Peer` with a new owner of it's well-known name in the list of peers.
-	async fn update_well_known_owner(
-		&self,
-		well_known_name: &WellKnownName<'_>,
-		old_name_owner: &UniqueName<'_>,
-		new_name_owner: &UniqueName<'_>,
-		conn: &zbus::Connection,
-	) -> AtspiResult<()> {
-		let socket_address = BusName::from(new_name_owner.clone()).get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(socket_address.clone()).p2p().build().await?;
-
-		let well_known_name = Some(OwnedWellKnownName::from(well_known_name.clone()));
-		let old_name_owner = OwnedUniqueName::from(old_name_owner.clone());
-		let unique_name = OwnedUniqueName::from(new_name_owner.clone());
-
-		let peer = Peer {
-			unique_name,
-			well_known_name: well_known_name.clone(),
-			socket_address,
-			p2p_connection,
-		};
-
-		let mut peers = self.peers.lock().expect("lock already held by current thread");
-		let Some(existing_peer) = peers.iter_mut().find(|p| {
-			p.well_known_name() == well_known_name.as_ref() && p.unique_name() == &old_name_owner
-		}) else {
-			return Err(AtspiError::Owned(format!(
-				"Owner swap failed: {well_known_name:?} with owner {old_name_owner} not found"
-			)));
-		};
-
-		*existing_peer = peer;
-		Ok(())
-	}
-
 	/// Updates the list of peers according to a `NameOwnerChanged` signal.
-	async fn update_peer_list(
-		&self,
-		name_owner_event: &zbus::fdo::NameOwnerChanged,
-		conn: &zbus::Connection,
-	) {
+	fn update_peer_list(&self, name_owner_event: &zbus::fdo::NameOwnerChanged) {
 		let Ok(args) = name_owner_event.args() else {
 			debug!("Received name owner changed event without args, skipping.");
 			return;
@@ -502,14 +437,10 @@ impl Peers {
 			}
 
 			// Well-known name received a new owner on the bus.
+			// The new owner is connected to when the name is first looked up.
 			PeerAction::ReplaceOwner { name, old_owner, new_owner } => {
-				match self
-					.update_well_known_owner(&name, &old_owner, &new_owner, conn)
-					.await
-				{
-					Ok(()) => info!("Updated owner of {name} from {old_owner} to {new_owner}."),
-					Err(err) => warn!("Failed to update owner of {name} to {new_owner}: {err}"),
-				}
+				self.remove_well_known(&name, &old_owner);
+				info!("Removed {name} ({old_owner}) from the peer list: {new_owner} owns it now.");
 			}
 		}
 	}
@@ -532,7 +463,7 @@ impl Peers {
 		};
 
 		while let Some(name_owner_event) = name_owner_changed_stream.next().await {
-			peers.update_peer_list(&name_owner_event, &conn).await;
+			peers.update_peer_list(&name_owner_event);
 		}
 
 		warn!("Peer listener task stopped, clearing peers list.");
@@ -1077,16 +1008,29 @@ mod tests {
 
 	#[test]
 	fn owner_change_forgets_name_without_p2p() {
+		let peers = Peers::default();
+		let name = BusName::from(unique(":1.1"));
+		peers.without_p2p.lock().unwrap().insert(name);
+
+		let signal = name_owner_changed(":1.1", ":1.1", "");
+		peers.update_peer_list(&signal);
+
+		assert!(peers.without_p2p.lock().unwrap().is_empty());
+	}
+
+	#[test]
+	fn owner_change_removes_peer_of_old_owner() {
 		tokio_test::block_on(async {
 			let conn = in_memory_connection().await;
-			let peers = Peers::default();
-			let name = BusName::from(unique(":1.1"));
-			peers.without_p2p.lock().unwrap().insert(name);
+			let peers = Peers {
+				peers: Arc::new(Mutex::new(vec![peer(":1.2", Some("org.example.App"), &conn)])),
+				..Peers::default()
+			};
 
-			let signal = name_owner_changed(":1.1", ":1.1", "");
-			peers.update_peer_list(&signal, &conn).await;
+			let signal = name_owner_changed("org.example.App", ":1.2", ":1.3");
+			peers.update_peer_list(&signal);
 
-			assert!(peers.without_p2p.lock().unwrap().is_empty());
+			assert!(peers.peers.lock().unwrap().is_empty());
 		});
 	}
 
