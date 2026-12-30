@@ -334,7 +334,7 @@ impl_member_interface_registry_string_and_match_rule_for_event!(
 	UUshadeEvent,
 	"uUshade",
 	"org.a11y.atspi.Event.Window",
-	"window:uushade",
+	"window:u-ushade",
 	"type='signal',interface='org.a11y.atspi.Event.Window',member='uUshade'"
 );
 
