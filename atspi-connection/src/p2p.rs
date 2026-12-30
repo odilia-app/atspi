@@ -8,6 +8,12 @@
 //! Proxies for objects in that peer reuse the connection, so opening more proxies
 //! for the same application does not open more sockets.
 //!
+//! A peer is connected to when it is first looked up, for example by
+//! [`P2P::object_as_accessible`]. The application gets one second to answer with its
+//! P2P address, and one more to complete the handshake. If it does not, or offers no
+//! P2P connection, the accessibility bus is used and the name is not asked again
+//! until its owner changes.
+//!
 //! Each additional peer costs a socket and connection-handling tasks. In zbus 6
 //! those tasks can share a runtime across peers. With the `tokio` feature enabled
 //! and a Tokio runtime active, the connections and the peer listener use Tokio.
@@ -16,6 +22,9 @@
 //! one helper thread can drive that runtime for all those connections. See
 //! [`SharedRuntime::current`](https://docs.rs/zruntime/0.2.4/zruntime/struct.Runtime.html#method.current)
 //! for how zruntime selects and drives the shared runtime.
+//!
+//! The timeouts on connecting to a peer use the timer of the shared zruntime, with or
+//! without Tokio.
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
@@ -92,15 +101,13 @@ pub struct Peer {
 impl Peer {
 	/// Creates a new `Peer` with the given bus name and socket path.
 	///
-	/// # Note
-	/// This function is intended for use in building the initial list of peers.
-	///
 	/// If given a `UniqueName`, it will check if the peer also owns a well-known name.
 	/// If given a `WellKnownName`, it will query the D-Bus for the unique name of the peer.
 	///
 	/// # Errors
 	/// - `DBusProxy` cannot be created.
 	/// - The socket address cannot be parsed.
+	/// - The handshake on the socket fails, or takes longer than one second.
 	///
 	pub(crate) async fn try_new<B, S>(
 		bus_name: B,
@@ -208,7 +215,7 @@ impl Peer {
 	///
 	/// # Errors
 	/// Returns an error if the application proxy cannot be created or if it does not support `get_application_bus_address`.\
-	/// A non-existent bus name will also return an error.
+	/// A non-existent bus name will also return an error, as will an application that does not answer within one second.
 	pub async fn try_from_bus_name(
 		bus_name: BusName<'_>,
 		conn: &zbus::Connection,
