@@ -116,7 +116,7 @@ impl AccessibilityConnection {
 		return Ok(Self { registry, dbus_proxy });
 
 		#[cfg(feature = "p2p")]
-		let peers = Peers::initialize_peers(&bus).await?;
+		let peers = Peers::default();
 		#[cfg(feature = "p2p")]
 		return Ok(Self { registry, dbus_proxy, peers });
 	}

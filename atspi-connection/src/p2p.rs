@@ -19,10 +19,9 @@
 
 use atspi_common::{object_ref::ObjectRefOwned, AtspiError, ACCESSIBLE_ROOT_PATH};
 use atspi_proxies::{
-	accessible::{AccessibleProxy, ObjectRefExt},
+	accessible::AccessibleProxy,
 	application::{self, ApplicationProxy},
 	proxy_ext::ProxyExt,
-	registry::RegistryProxy,
 };
 use futures_lite::stream::StreamExt;
 use std::{
@@ -37,7 +36,7 @@ use zbus::{
 	names::{
 		BusName, OwnedBusName, OwnedUniqueName, OwnedWellKnownName, UniqueName, WellKnownName,
 	},
-	proxy::{CacheProperties, Defaults},
+	proxy::CacheProperties,
 	Address, ObjectPath,
 };
 
@@ -56,14 +55,6 @@ macro_rules! noop_log {
 }
 #[cfg(not(feature = "tracing"))]
 use {noop_log as debug, noop_log as error, noop_log as info, noop_log as warn};
-
-// Warns through `tracing`, or on stderr in debug builds without it.
-#[cfg(not(any(feature = "tracing", debug_assertions)))]
-use noop_log as warn_or_eprintln;
-#[cfg(all(debug_assertions, not(feature = "tracing")))]
-use std::eprintln as warn_or_eprintln;
-#[cfg(feature = "tracing")]
-use tracing::warn as warn_or_eprintln;
 
 use crate::AtspiResult;
 
@@ -332,80 +323,6 @@ pub(crate) struct Peers {
 }
 
 impl Peers {
-	/// Returns a `Peers` containing the initial peers that support P2P connections.
-	///
-	/// # Note
-	/// Intended for internal use with `AccessibilityConnection::new()`.
-	///
-	/// # Errors
-	/// This function can return an error in the following cases:
-	/// - the `AccessibleProxy` to the registry cannot be created.
-	/// - the registry returns an error when querying for children.
-	///
-	/// Applications that cannot be queried are skipped: a single inaccessible
-	/// application (e.g. one whose security policy denies access to its
-	/// D-Bus interfaces) must not prevent establishing the connection.
-	pub(crate) async fn initialize_peers(conn: &zbus::Connection) -> AtspiResult<Self> {
-		let registry_well_known_name = RegistryProxy::DESTINATION
-			.as_ref()
-			.expect("RegistryProxy `default_destination` is not set");
-		let reg_accessible = AccessibleProxy::builder(conn)
-			.path(ACCESSIBLE_ROOT_PATH)
-			.destination(registry_well_known_name)
-			.cache_properties(CacheProperties::No)
-			.build()
-			.await?;
-
-		let accessible_applications = reg_accessible.get_children().await?;
-		let mut peers = Vec::with_capacity(accessible_applications.len());
-
-		for app in accessible_applications {
-			let app_name = app.name_as_str();
-
-			// An application may refuse to answer our queries (e.g. a
-			// snap-confined application whose AppArmor profile denies
-			// `org.a11y.atspi.Accessible.GetInterfaces` to unconfined peers).
-			// Skip it instead of failing the whole initialization; this mirrors
-			// the tolerance below for `Peer::try_new`.
-			let address = match Self::application_bus_address(&app, conn).await {
-				Ok(Some(address)) => address,
-				// The application does not support P2P connections.
-				Ok(None) => continue,
-				Err(e) => {
-					warn_or_eprintln!("Skipping inaccessible application {app_name:?}: {e}");
-					continue;
-				}
-			};
-			let Some(name) = app.name() else {
-				continue;
-			};
-			let bus_name = BusName::from(name.clone());
-
-			match Peer::try_new(bus_name, address.as_str(), conn).await {
-				Ok(peer) => peers.push(peer),
-
-				Err(e) => {
-					warn_or_eprintln!("Failed to create peer for {app_name:?}: {e}");
-				}
-			}
-		}
-
-		Ok(Peers { peers: Arc::new(Mutex::new(peers)), ..Self::default() })
-	}
-
-	/// Returns the P2P bus address of an application, or `None` if it does not have one.
-	async fn application_bus_address(
-		app: &ObjectRefOwned,
-		conn: &zbus::Connection,
-	) -> AtspiResult<Option<String>> {
-		let accessible_proxy = app.as_accessible_proxy(conn).await?;
-		let proxies = accessible_proxy.proxies().await?;
-		let application_proxy = proxies.application().await?;
-
-		// Does the application support P2P connections?
-		Ok(application_proxy.get_application_bus_address().await.ok())
-	}
-
 	/// Returns a [`Peer`] by its bus name.
 	fn get_peer(&self, bus_name: &BusName<'_>) -> Option<Peer> {
 		let peers = self.peers.lock().expect("already locked by current thread");
