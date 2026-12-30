@@ -424,6 +424,35 @@ impl Peers {
 			.map(|peer| peer.connection().clone())
 	}
 
+	/// Returns the P2P connection of the peer with the given bus name, if it offers one.
+	///
+	/// A peer that is not in the list of peers yet is connected to first.
+	async fn connection_or_connect(
+		&self,
+		bus_name: &BusName<'_>,
+		conn: &zbus::Connection,
+	) -> Option<zbus::Connection> {
+		if let Some(connection) = self.connection_for(bus_name) {
+			return Some(connection);
+		}
+		let peer = self.connect(bus_name, conn).await?;
+		Some(peer.connection().clone())
+	}
+
+	/// Connects to the peer with the given bus name and adds it to the list of peers.
+	///
+	/// Returns `None` if the peer does not offer a P2P connection.
+	async fn connect(&self, bus_name: &BusName<'_>, conn: &zbus::Connection) -> Option<Peer> {
+		let peer = Peer::try_from_bus_name(bus_name.clone(), conn)
+			.await
+			.inspect_err(|err| debug!("No P2P connection to {bus_name}: {err}"))
+			.ok()?;
+
+		let mut peers = self.peers.lock().expect("lock already held by current thread");
+		peers.push(peer.clone());
+		Some(peer)
+	}
+
 	/// Returns the inner `Arc<Mutex<Vec<Peer>>>`.
 	fn inner(&self) -> Arc<Mutex<Vec<Peer>>> {
 		Arc::clone(&self.peers)
@@ -808,7 +837,8 @@ impl P2P for crate::AccessibilityConnection {
 		let name = OwnedUniqueName::from(name);
 		let path = obj.path();
 
-		let conn = self.peers.connection_for(&BusName::Unique(name.as_ref()));
+		let bus_name = BusName::Unique(name.as_ref());
+		let conn = self.peers.connection_or_connect(&bus_name, self.connection()).await;
 
 		// Use p2p-connection or fall-back bus connection.
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
@@ -849,7 +879,7 @@ impl P2P for crate::AccessibilityConnection {
 		name: &BusName<'_>,
 	) -> AtspiResult<AccessibleProxy<'_>> {
 		// Look up peer by bus name
-		let conn = self.peers.connection_for(name);
+		let conn = self.peers.connection_or_connect(name, self.connection()).await;
 
 		// Use p2p-connection or fall-back bus connection.
 		let conn = conn.unwrap_or_else(|| self.connection().clone());
