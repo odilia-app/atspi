@@ -409,26 +409,6 @@ impl Peers {
 		Arc::clone(&self.peers)
 	}
 
-	/// Inserts a new `Peer` into the list of peers.
-	async fn insert_unique(
-		&self,
-		unique_name: &zbus::names::UniqueName<'_>,
-		conn: &zbus::Connection,
-	) -> AtspiResult<()> {
-		let bus_name = BusName::Unique(unique_name.as_ref());
-		let address = bus_name.get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(address.clone()).p2p().build().await?;
-
-		let unique_name = OwnedUniqueName::from(unique_name.clone());
-
-		let peer =
-			Peer { unique_name, well_known_name: None, socket_address: address, p2p_connection };
-
-		let mut guard = self.peers.lock().expect("lock already held by current thread");
-		guard.push(peer);
-		Ok(())
-	}
-
 	/// Removes a `Peer` from the list of peers by its unique name.
 	fn remove_unique(&self, unique_name: &zbus::names::UniqueName<'_>) {
 		let mut peers = self.peers.lock().expect("lock already held by current thread");
@@ -532,13 +512,8 @@ impl Peers {
 		};
 
 		match action {
-			// Application appeared on the bus.
-			PeerAction::InsertUnique(unique_name) => {
-				match self.insert_unique(&unique_name, conn).await {
-					Ok(()) => info!("Inserted unique name: {unique_name} into the peer list."),
-					Err(err) => warn!("Failed to insert unique name: {unique_name}: {err}"),
-				}
-			}
+			// Application appeared on the bus. It is connected to when it is first looked up.
+			PeerAction::InsertUnique(_) => {}
 
 			// Unique name left the bus.
 			PeerAction::RemoveUnique(unique_name) => {
