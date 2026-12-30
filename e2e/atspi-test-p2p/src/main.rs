@@ -1,6 +1,5 @@
 use atspi::{
 	connection::{AccessibilityConnection, Peer, P2P},
-	proxy::accessible::ObjectRefExt,
 	zbus::names::OwnedBusName,
 };
 use std::time::Duration;
@@ -144,8 +143,6 @@ fn print_peers(peers: &[Peer], mapping: &[(OwnedBusName, String)]) {
 async fn bus_names_to_human_readable(
 	a11y: &AccessibilityConnection,
 ) -> Vec<(OwnedBusName, String)> {
-	let conn = a11y.connection();
-
 	let registry_accessible = a11y
 		.root_accessible_on_registry()
 		.await
@@ -161,8 +158,8 @@ async fn bus_names_to_human_readable(
 		Vec::with_capacity(children.len());
 
 	for child in children {
-		let ap = child
-			.as_accessible_proxy(conn)
+		let ap = a11y
+			.object_as_accessible(&child)
 			.await
 			.expect("Failed to get accessible proxy");
 
