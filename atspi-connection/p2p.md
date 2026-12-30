@@ -8,8 +8,12 @@ The `Application` interface offers `GetApplicationBusAddress` which returns a bu
 
 ## `AccessibilityConnection`
 
-To avoid querying each object whether their bus name supports P2P, `AccessibilityConnection` keeps a list of all accessible applications on the bus that support P2P and continuously updates it.
+To avoid querying each object whether their bus name supports P2P, `AccessibilityConnection` keeps a list of the applications it has a P2P connection with.
 `AccessibilityConnection` is always in scope when performing operations on the accessibility bus, therefore it is the perfect place to keep the list of peers.
+
+An application is connected to when it is first looked up, not when the `AccessibilityConnection` is created.
+It gets one second to answer with its P2P address, and one more to complete the handshake.
+If it does not, or does not support P2P, the accessibility bus is used instead and the application is not asked again.
 
 In practice, if you want to perform a method call on an `ObjectRef`, just get the `AccessibleProxy` for that object with `object_as_accessible`:
 
@@ -22,14 +26,14 @@ let name = obj_ap.name().await?;
 
 For `atspi` users who do not perform method calls or query properties, P2P is gated behind the "p2p" feature. Those users will need to opt out of default features.
 
-The feature "p2p" is enabled by default and if enabled, the `AccessibilityConnection` gains a list of applications that support P2P communication on initialization.
-Initialization of an `AccessibilityConnection` will also spawn a task to continuously listen for new applications entering or leaving the bus. It does so by listening for the `NameOwnerChanged` event emitted by the D-Bus daemon.
+The feature "p2p" is enabled by default and if enabled, the `AccessibilityConnection` gains a list of the applications it has a P2P connection with. The list starts out empty.
+Initialization of an `AccessibilityConnection` will also spawn a task that removes applications from the list when they leave the bus. It does so by listening for the `NameOwnerChanged` event emitted by the D-Bus daemon. The task never calls an application.
 
 If users opt out, no list of `Peer`s will be kept and atspi will not listen for updates.
 
 ## traits `P2P` and `Peer`
 
-As stated before, a list of `Peer`s is kept by the `AccessibilityConnection`.
+As stated before, a list of `Peer`s is kept by the `AccessibilityConnection`. `P2P::peers` returns a copy of it.
 
 The `Peer` struct can be considered a handle to individual peers that do support P2P and allows:
 
@@ -39,7 +43,7 @@ The `Peer` struct can be considered a handle to individual peers that do support
 
 The P2P trait offers the higher level API and is implemented for `AccessibilityConnection` and allows:
 
-- getting a peer by bus name
+- getting a peer by bus name, connecting to it if needed
 - getting an `AccessibleProxy` for the root object by bus name - may or may not support P2P
 - getting an `AccessibleProxy` for any `ObjectRef` - may or may not support P2P
 
