@@ -415,32 +415,6 @@ impl Peers {
 		peers.retain(|peer| peer.unique_name() != unique_name);
 	}
 
-	/// Inserts a new `Peer` with a well-known name into the list of peers.
-	async fn insert_well_known(
-		&self,
-		well_known_name: &WellKnownName<'_>,
-		name_owner: &UniqueName<'_>,
-		conn: &zbus::Connection,
-	) -> AtspiResult<()> {
-		let bus_name = BusName::WellKnown(well_known_name.clone());
-		let address = bus_name.get_p2p_address(conn).await?;
-		let p2p_connection = Builder::address(address.clone()).p2p().build().await?;
-
-		let well_known_name = OwnedWellKnownName::from(well_known_name.clone());
-		let unique_name = OwnedUniqueName::from(name_owner.clone());
-
-		let peer = Peer {
-			unique_name,
-			well_known_name: Some(well_known_name),
-			socket_address: address,
-			p2p_connection,
-		};
-
-		let mut guard = self.peers.lock().expect("lock already held by current thread");
-		guard.push(peer);
-		Ok(())
-	}
-
 	/// Removes a `Peer` with a well-known name from the list of peers.
 	fn remove_well_known(&self, well_known_name: &WellKnownName<'_>, name_owner: &UniqueName<'_>) {
 		let mut peers = self.peers.lock().expect("lock already held by current thread");
@@ -512,21 +486,13 @@ impl Peers {
 		};
 
 		match action {
-			// Application appeared on the bus. It is connected to when it is first looked up.
-			PeerAction::InsertUnique(_) => {}
+			// A name appeared on the bus. Its owner is connected to when it is first looked up.
+			PeerAction::InsertUnique(_) | PeerAction::InsertWellKnown { .. } => {}
 
 			// Unique name left the bus.
 			PeerAction::RemoveUnique(unique_name) => {
 				self.remove_unique(&unique_name);
 				info!("Removed unique name: {unique_name} from the peer list.");
-			}
-
-			// Well-known name appeared on the bus.
-			PeerAction::InsertWellKnown { name, owner } => {
-				match self.insert_well_known(&name, &owner, conn).await {
-					Ok(()) => info!("Inserted {name} ({owner}) into the peer list."),
-					Err(err) => warn!("Failed to insert {name} ({owner}): {err}"),
-				}
 			}
 
 			// Well-known name left the bus.
