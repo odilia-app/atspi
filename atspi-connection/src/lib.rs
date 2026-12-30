@@ -93,6 +93,8 @@ impl AccessibilityConnection {
 	/// # Errors
 	///
 	/// `RegistryProxy` is configured with invalid path, interface or destination
+	///
+	/// With the `p2p` feature, also if subscribing to `NameOwnerChanged` on the bus fails.
 	pub async fn from_address(bus_addr: Address) -> AtspiResult<Self> {
 		#[cfg(feature = "tracing")]
 		tracing::info!("Connecting to a11y bus");
@@ -111,7 +113,7 @@ impl AccessibilityConnection {
 		#[cfg(feature = "p2p")]
 		let peers = Peers::default();
 		#[cfg(feature = "p2p")]
-		peers.spawn_peer_listener_task(&bus);
+		peers.spawn_peer_listener_task(&dbus_proxy).await?;
 		#[cfg(feature = "p2p")]
 		return Ok(Self { registry, dbus_proxy, peers });
 	}

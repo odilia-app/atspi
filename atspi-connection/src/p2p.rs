@@ -30,7 +30,7 @@ use std::{
 };
 use zbus::{
 	conn::Builder,
-	fdo::DBusProxy,
+	fdo::{DBusProxy, NameOwnerChangedStream},
 	names::{
 		BusName, OwnedBusName, OwnedUniqueName, OwnedWellKnownName, UniqueName, WellKnownName,
 	},
@@ -39,7 +39,7 @@ use zbus::{
 };
 
 #[cfg(feature = "tracing")]
-use tracing::{debug, error, info, warn};
+use tracing::{debug, info, warn};
 
 /// Stands in for the `tracing` macros when the `tracing` feature is disabled.
 ///
@@ -52,7 +52,7 @@ macro_rules! noop_log {
 	}};
 }
 #[cfg(not(feature = "tracing"))]
-use {noop_log as debug, noop_log as error, noop_log as info, noop_log as warn};
+use {noop_log as debug, noop_log as info, noop_log as warn};
 
 use crate::AtspiResult;
 
@@ -445,23 +445,7 @@ impl Peers {
 		}
 	}
 
-	async fn listener_task(peers: Self, conn: zbus::Connection) {
-		let dbus_proxy = match DBusProxy::new(&conn).await {
-			Ok(proxy) => proxy,
-			Err(err) => {
-				error!("Failed to create DBusProxy for peer listener: {err}");
-				return;
-			}
-		};
-
-		let Ok(mut name_owner_changed_stream) =
-			dbus_proxy.receive_name_owner_changed().await.inspect_err(|err| {
-				debug!("Failed to receive `NameOwnerChanged` stream: {err}");
-			})
-		else {
-			return;
-		};
-
+	async fn listener_task(peers: Self, mut name_owner_changed_stream: NameOwnerChangedStream) {
 		while let Some(name_owner_event) = name_owner_changed_stream.next().await {
 			peers.update_peer_list(&name_owner_event);
 		}
@@ -474,17 +458,28 @@ impl Peers {
 	///
 	/// This task listens for `NameOwnerChanged` signals and updates the list of peers accordingly.
 	///
+	/// The task is subscribed to the signal when this function returns,
+	/// so it misses no change that follows.
+	///
 	/// # Note
 	/// This function is called internally by `AccessibilityConnection::from_address()`.
-	pub(crate) fn spawn_peer_listener_task(&self, conn: &zbus::Connection) {
-		let listener = Self::listener_task(self.clone(), conn.clone());
+	///
+	/// # Errors
+	/// If subscribing to `NameOwnerChanged` fails.
+	pub(crate) async fn spawn_peer_listener_task(
+		&self,
+		dbus_proxy: &DBusProxy<'_>,
+	) -> AtspiResult<()> {
+		let name_owner_changed_stream = dbus_proxy.receive_name_owner_changed().await?;
+		let listener = Self::listener_task(self.clone(), name_owner_changed_stream);
 
 		#[cfg(feature = "tokio")]
 		if let Ok(runtime) = tokio::runtime::Handle::try_current() {
 			runtime.spawn(listener);
-			return;
+			return Ok(());
 		}
 		zruntime::spawn(listener).detach();
+		Ok(())
 	}
 
 	/// Clears the list of peers.
