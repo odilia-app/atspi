@@ -176,6 +176,15 @@ impl TryFrom<EventBody<'_>> for Property {
 					.try_into()
 					.map_err(|_| AtspiError::ParseError(ACCESSIBLE_PARENT_PROPERTY_NAME))?,
 			)),
+			// at-spi2-atk sends an object reference or an integer for these properties.
+			ACCESSIBLE_TABLE_CAPTION_PROPERTY_NAME
+			| ACCESSIBLE_TABLE_COLUMN_HEADER_PROPERTY_NAME
+			| ACCESSIBLE_TABLE_ROW_HEADER_PROPERTY_NAME
+			| ACCESSIBLE_TABLE_SUMMARY_PROPERTY_NAME
+				if !matches!(body.any_data(), Variant::Str(_)) =>
+			{
+				Ok(Self::Other((property.to_string(), body.take_any_data())))
+			}
 			ACCESSIBLE_TABLE_CAPTION_PROPERTY_NAME => Ok(Self::TableCaption(
 				body.take_any_data()
 					.try_into()
@@ -245,6 +254,7 @@ mod test_property {
 	use crate::events::object::{Property, PropertyChangeEvent};
 	use crate::events::{EventBody, EventBodyOwned};
 	use crate::{ObjectRef, Role};
+	use zbus::Variant;
 
 	static TEST_OBJECT_REF: &ObjectRef =
 		&ObjectRef::from_static_str_unchecked(":0.0", "/org/a11y/atspi/test/path");
@@ -321,6 +331,25 @@ mod test_property {
 		Property::HelpText,
 		"Accessible help text here!".to_string()
 	);
+
+	#[test]
+	fn table_property_without_a_string_keeps_its_value() {
+		let header = Variant::from(TEST_OBJECT_REF.clone()).try_to_owned().unwrap();
+		for (kind, any_data) in [
+			("accessible-table-column-header", header.clone()),
+			("accessible-table-row-header", header.clone()),
+			("accessible-table-summary", header),
+			("accessible-table-caption", 0_i32.into()),
+		] {
+			let body = EventBodyOwned {
+				kind: kind.to_string(),
+				any_data: any_data.clone(),
+				..Default::default()
+			};
+			let property = Property::try_from(EventBody::from(body)).unwrap();
+			assert_eq!(property, Property::Other((kind.to_string(), any_data)));
+		}
+	}
 }
 
 /// An event triggered when the visual bounds for an item have changed.
