@@ -378,9 +378,12 @@ impl Peers {
 		Some(peer)
 	}
 
-	/// Returns the inner `Arc<Mutex<Vec<Peer>>>`.
-	fn inner(&self) -> Arc<Mutex<Vec<Peer>>> {
-		Arc::clone(&self.peers)
+	/// Returns a copy of the list of peers.
+	fn to_vec(&self) -> Vec<Peer> {
+		self.peers
+			.lock()
+			.expect("lock already held by current thread")
+			.clone()
 	}
 
 	/// Removes a `Peer` from the list of peers by its unique name.
@@ -577,7 +580,7 @@ pub trait P2P {
 	) -> impl std::future::Future<Output = AtspiResult<AccessibleProxy<'_>>>;
 
 	/// Return a list of peers that are currently connected.
-	fn peers(&self) -> Arc<Mutex<Vec<Peer>>>;
+	fn peers(&self) -> Vec<Peer>;
 
 	/// Returns a [`Peer`] by its bus name, connecting to it if it is not in the list of peers yet.
 	fn get_peer(&self, bus_name: &BusName<'_>) -> impl std::future::Future<Output = Option<Peer>>;
@@ -727,15 +730,13 @@ impl P2P for crate::AccessibilityConnection {
 	///
 	/// # block_on(async {
 	///   let conn = AccessibilityConnection::new().await.unwrap();
-	///   let locked_peers = conn.peers();
-	///   let peers = locked_peers.lock().expect("lock already held by current thread");
-	///   for peer in &*peers {
+	///   for peer in conn.peers() {
 	///       println!("Peer: {} at {}", peer.unique_name(), peer.socket_address());
 	///   }
 	/// # });
 	/// ```
-	fn peers(&self) -> Arc<Mutex<Vec<Peer>>> {
-		self.peers.inner()
+	fn peers(&self) -> Vec<Peer> {
+		self.peers.to_vec()
 	}
 
 	/// Returns a [`Peer`] by its bus name, connecting to it if it is not in the list of peers yet.
