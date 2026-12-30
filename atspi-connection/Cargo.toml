@@ -27,7 +27,7 @@ futures-lite   = { version = "2.6.0", default-features = false, optional = true 
 tracing        = { optional = true, workspace = true }
 tokio          = { version = "1.53.3", default-features = false, features = ["rt"], optional = true }
 zbus           = { workspace = true, features = ["default-rt", "proxy"] }
-zruntime       = { version = "0.2.5", default-features = false, features = ["runtime", "helper"], optional = true }
+zruntime       = { version = "0.3.1", default-features = false, features = ["runtime", "helper"], optional = true }
 
 [dev-dependencies]
 enumflags2.workspace = true
