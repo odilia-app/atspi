@@ -303,7 +303,7 @@ impl Peers {
 	/// Returns a `Peers` containing the initial peers that support P2P connections.
 	///
 	/// # Note
-	/// Intended for internal use with `AccessibilityConnection::new()`.
+	/// Intended for internal use with `AccessibilityConnection::from_address()`.
 	///
 	/// # Errors
 	/// This function can return an error in the following cases:
@@ -596,7 +596,7 @@ impl Peers {
 	/// This task listens for `NameOwnerChanged` signals and updates the list of peers accordingly.
 	///
 	/// # Note
-	/// This function is called internally by `AccessibilityConnection::new()`.
+	/// This function is called internally by `AccessibilityConnection::from_address()`.
 	pub(crate) fn spawn_peer_listener_task(&self, conn: &zbus::Connection) {
 		let listener = Self::listener_task(self.clone(), conn.clone());
 
@@ -885,6 +885,9 @@ impl P2P for crate::AccessibilityConnection {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::AccessibilityConnection;
+	use atspi_proxies::bus::BusProxy;
+	use std::time::{Duration, Instant};
 	use zbus::{connection::socket::Channel, Guid};
 
 	async fn in_memory_connection() -> zbus::Connection {
@@ -935,6 +938,41 @@ mod tests {
 				.map(|peer| peer.unique_name().to_string())
 				.collect();
 			assert_eq!(remaining, [":1.1", ":1.3"]);
+		});
+	}
+
+	#[test]
+	fn from_address_removes_departed_peer() {
+		tokio_test::block_on(async {
+			let session = zbus::Connection::session().await.unwrap();
+			let bus = BusProxy::new(&session).await.unwrap();
+			let address: Address = bus.get_address().await.unwrap().parse().unwrap();
+			let a11y = AccessibilityConnection::from_address(address.clone()).await.unwrap();
+
+			// The listener starts in the background and may miss the first departures.
+			for _ in 0..10 {
+				let application = Builder::address(address.clone()).build().await.unwrap();
+				let unique_name = application.unique_name().unwrap().clone();
+				let name = OwnedBusName::from(BusName::from(unique_name.clone()));
+				let peer = Peer {
+					unique_name,
+					well_known_name: None,
+					socket_address: address.clone(),
+					p2p_connection: in_memory_connection().await,
+				};
+				a11y.peers.peers.lock().unwrap().push(peer);
+				application.close().await.unwrap();
+
+				let deadline = Instant::now() + Duration::from_millis(500);
+				while Instant::now() < deadline {
+					if a11y.peers.get_peer(&name).is_none() {
+						return;
+					}
+					// Each round trip gives the listener a chance to run.
+					a11y.dbus_proxy.get_id().await.unwrap();
+				}
+			}
+			panic!("departed applications are still in the list of peers");
 		});
 	}
 

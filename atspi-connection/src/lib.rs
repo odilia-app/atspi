@@ -78,14 +78,7 @@ impl AccessibilityConnection {
 		tracing::debug!(address = %a11y_bus_addr, "Got a11y bus address");
 		let addr: Address = a11y_bus_addr.parse()?;
 
-		let accessibility_conn = Self::from_address(addr).await?;
-
-		#[cfg(feature = "p2p")]
-		accessibility_conn
-			.peers
-			.spawn_peer_listener_task(accessibility_conn.connection());
-
-		Ok(accessibility_conn)
+		Self::from_address(addr).await
 	}
 
 	/// Returns an [`AccessibilityConnection`], a wrapper for the [`RegistryProxy`]; a handle for the registry provider
@@ -117,6 +110,8 @@ impl AccessibilityConnection {
 
 		#[cfg(feature = "p2p")]
 		let peers = Peers::initialize_peers(&bus).await?;
+		#[cfg(feature = "p2p")]
+		peers.spawn_peer_listener_task(&bus);
 		#[cfg(feature = "p2p")]
 		return Ok(Self { registry, dbus_proxy, peers });
 	}
