@@ -11,8 +11,8 @@
 //!   address of the dedicated, private accessibility bus where all application UI
 //!   nodes actually live.
 //! * **`org.a11y.Status`**: Provides properties to check and modify the global
-//!   accessibility status, such as whether accessibility ([`is_enabled`]) or the
-//!   screen reader ([`screen_reader_enabled`]) are currently active.
+//!   accessibility status, such as whether accessibility ([`is_enabled`]) is
+//!   currently active.
 //!
 //! ## D-Bus Addressing
 //!
@@ -88,7 +88,6 @@
 //!
 //! [`get_address`]: BusProxy#method.get_address
 //! [`is_enabled`]: StatusProxy#method.is_enabled
-//! [`screen_reader_enabled`]: StatusProxy#method.screen_reader_enabled
 //! [or]: crate::common::ObjectRef
 //! [rsa]: https://docs.rs/atspi-connection/latest/atspi_connection/fn.read_session_accessibility.html
 //! [ssa]: https://docs.rs/atspi-connection/latest/atspi_connection/fn.set_session_accessibility.html
@@ -111,8 +110,21 @@ pub trait Status {
 	fn set_is_enabled(&self, value: bool) -> zbus::Result<()>;
 
 	/// `ScreenReaderEnabled` property
+	///
+	/// Removed from `at-spi-bus-launcher`, see the [commit in `at-spi2-core`][commit].
+	/// Versions which include that change return an error for this property.
+	///
+	/// [commit]: https://gitlab.gnome.org/GNOME/at-spi2-core/-/commit/c674dc9740ca3858cd90f4206d2ee4309fba7388
+	#[deprecated(
+		note = "`ScreenReaderEnabled` was removed from `at-spi-bus-launcher` in `at-spi2-core`.",
+		since = "0.15.0"
+	)]
 	#[zbus(property)]
 	fn screen_reader_enabled(&self) -> zbus::Result<bool>;
+	#[deprecated(
+		note = "`ScreenReaderEnabled` was removed from `at-spi-bus-launcher` in `at-spi2-core`.",
+		since = "0.15.0"
+	)]
 	#[zbus(property)]
 	fn set_screen_reader_enabled(&self, value: bool) -> zbus::Result<()>;
 }
