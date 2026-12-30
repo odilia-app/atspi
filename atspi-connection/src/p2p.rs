@@ -83,6 +83,14 @@ where
 	Ok(output?)
 }
 
+/// Whether `err` is the bus saying that the name a method call went to has no owner.
+fn is_service_unknown(err: &AtspiError) -> bool {
+	let AtspiError::Zbus(zbus::Error::FDO(err)) = err else {
+		return false;
+	};
+	matches!(**err, zbus::fdo::Error::ServiceUnknown(_))
+}
+
 /// Represents a peer with the name, path and connection for the P2P peer.
 #[derive(Clone, Debug)]
 pub struct Peer {
@@ -460,9 +468,12 @@ impl Peers {
 			Ok(peer) => peer,
 			Err(err) => {
 				debug!("No P2P connection to {bus_name}: {err}");
-				let mut without_p2p =
-					self.without_p2p.lock().expect("lock already held by current thread");
-				without_p2p.insert(name);
+				// A name that has left the bus has no `NameOwnerChanged` left to forget it by.
+				if !is_service_unknown(&err) {
+					let mut without_p2p =
+						self.without_p2p.lock().expect("lock already held by current thread");
+					without_p2p.insert(name);
+				}
 				return None;
 			}
 		};
@@ -1152,6 +1163,20 @@ mod tests {
 			assert!(peers.connect(&name, &bus).await.is_none());
 
 			assert!(second_lookup.elapsed() < PEER_TIMEOUT);
+		});
+	}
+
+	#[test]
+	fn name_without_owner_is_not_remembered() {
+		tokio_test::block_on(async {
+			let bus = Builder::address(a11y_bus_address().await).build().await.unwrap();
+			let peers = Peers::default();
+
+			// No `NameOwnerChanged` will follow for a name that has left the bus already.
+			let gone = BusName::from(unique(":1.4294967295"));
+			assert!(peers.connect(&gone, &bus).await.is_none());
+
+			assert!(peers.without_p2p.lock().unwrap().is_empty());
 		});
 	}
 
