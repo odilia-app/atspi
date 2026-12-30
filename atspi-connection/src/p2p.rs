@@ -449,6 +449,10 @@ impl Peers {
 			.ok()?;
 
 		let mut peers = self.peers.lock().expect("lock already held by current thread");
+		// Another lookup may have added the peer while this one was connecting to it.
+		if let Some(known) = peers.iter().find(|known| known.matches_name(bus_name)) {
+			return Some(known.clone());
+		}
 		peers.push(peer.clone());
 		Some(peer)
 	}
@@ -1084,6 +1088,25 @@ mod tests {
 			let peers = peers.peers.lock().unwrap();
 			assert_eq!(peers.len(), 1);
 			assert_eq!(peers[0].unique_name(), &name);
+			let _p2p_connections = p2p_server.join().unwrap();
+		});
+	}
+
+	#[test]
+	fn concurrent_lookups_add_peer_once() {
+		tokio_test::block_on(async {
+			let bus_address = a11y_bus_address().await;
+			let (application, p2p_server) = p2p_application(bus_address.clone(), 2).await;
+			let name = BusName::from(application.unique_name().unwrap().clone());
+			let bus = Builder::address(bus_address).build().await.unwrap();
+			let peers = Peers { peers: Arc::default() };
+
+			let (first, second) =
+				futures_lite::future::zip(peers.connect(&name, &bus), peers.connect(&name, &bus))
+					.await;
+
+			assert!(first.is_some() && second.is_some());
+			assert_eq!(peers.peers.lock().unwrap().len(), 1);
 			let _p2p_connections = p2p_server.join().unwrap();
 		});
 	}
