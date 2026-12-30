@@ -579,8 +579,8 @@ pub trait P2P {
 	/// Return a list of peers that are currently connected.
 	fn peers(&self) -> Arc<Mutex<Vec<Peer>>>;
 
-	/// Returns a [`Peer`] by its bus name.
-	fn get_peer(&self, bus_name: &BusName<'_>) -> Option<Peer>;
+	/// Returns a [`Peer`] by its bus name, connecting to it if it is not in the list of peers yet.
+	fn get_peer(&self, bus_name: &BusName<'_>) -> impl std::future::Future<Output = Option<Peer>>;
 }
 
 impl P2P for crate::AccessibilityConnection {
@@ -738,7 +738,9 @@ impl P2P for crate::AccessibilityConnection {
 		self.peers.inner()
 	}
 
-	/// Returns a [`Peer`] by its bus name.
+	/// Returns a [`Peer`] by its bus name, connecting to it if it is not in the list of peers yet.
+	///
+	/// Returns `None` if the name does not offer a P2P connection.
 	///
 	/// # Examples
 	/// ```rust
@@ -749,11 +751,14 @@ impl P2P for crate::AccessibilityConnection {
 	/// # block_on(async {
 	///   let a11y = AccessibilityConnection::new().await.unwrap();
 	///   let bus_name = BusName::from_static_str(":1.42").unwrap();
-	///   let peer: Option<Peer> = a11y.get_peer(&bus_name);
+	///   let peer: Option<Peer> = a11y.get_peer(&bus_name).await;
 	/// # });
 	/// ```
-	fn get_peer(&self, bus_name: &BusName<'_>) -> Option<Peer> {
-		self.peers.get_peer(bus_name)
+	async fn get_peer(&self, bus_name: &BusName<'_>) -> Option<Peer> {
+		match self.peers.get_peer(bus_name) {
+			Some(peer) => Some(peer),
+			None => self.peers.connect(bus_name, self.connection()).await,
+		}
 	}
 }
 
@@ -1006,6 +1011,23 @@ mod tests {
 				runtime.sleep(Duration::from_millis(10)).await;
 			}
 			panic!("the name that left the bus was not forgotten");
+		});
+	}
+
+	#[test]
+	fn get_peer_connects_to_peer() {
+		tokio_test::block_on(async {
+			let bus_address = a11y_bus_address().await;
+			let (application, p2p_server) = p2p_application(bus_address.clone(), 1).await;
+			let name = BusName::from(application.unique_name().unwrap().clone());
+			let a11y = crate::AccessibilityConnection::from_address(bus_address)
+				.await
+				.unwrap();
+
+			let peer = a11y.get_peer(&name).await;
+
+			assert!(peer.is_some());
+			let _p2p_connections = p2p_server.join().unwrap();
 		});
 	}
 
