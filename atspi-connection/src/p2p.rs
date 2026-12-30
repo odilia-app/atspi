@@ -26,6 +26,7 @@ use atspi_proxies::{
 };
 use futures_lite::stream::StreamExt;
 use std::{
+	collections::HashSet,
 	future::Future,
 	sync::{Arc, Mutex},
 	time::Duration,
@@ -318,6 +319,8 @@ impl BusNameExt for BusName<'_> {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Peers {
 	peers: Arc<Mutex<Vec<Peer>>>,
+	/// The names that were looked up and do not offer a P2P connection.
+	without_p2p: Arc<Mutex<HashSet<BusName<'static>>>>,
 }
 
 impl Peers {
@@ -379,7 +382,7 @@ impl Peers {
 			}
 		}
 
-		Ok(Peers { peers: Arc::new(Mutex::new(peers)) })
+		Ok(Peers { peers: Arc::new(Mutex::new(peers)), ..Self::default() })
 	}
 
 	/// Returns the P2P bus address of an application, or `None` if it does not have one.
@@ -443,10 +446,26 @@ impl Peers {
 	///
 	/// Returns `None` if the peer does not offer a P2P connection.
 	async fn connect(&self, bus_name: &BusName<'_>, conn: &zbus::Connection) -> Option<Peer> {
-		let peer = Peer::try_from_bus_name(bus_name.clone(), conn)
-			.await
-			.inspect_err(|err| debug!("No P2P connection to {bus_name}: {err}"))
-			.ok()?;
+		let name = bus_name.to_owned();
+		if self
+			.without_p2p
+			.lock()
+			.expect("lock already held by current thread")
+			.contains(&name)
+		{
+			return None;
+		}
+
+		let peer = match Peer::try_from_bus_name(bus_name.clone(), conn).await {
+			Ok(peer) => peer,
+			Err(err) => {
+				debug!("No P2P connection to {bus_name}: {err}");
+				let mut without_p2p =
+					self.without_p2p.lock().expect("lock already held by current thread");
+				without_p2p.insert(name);
+				return None;
+			}
+		};
 
 		let mut peers = self.peers.lock().expect("lock already held by current thread");
 		// Another lookup may have added the peer while this one was connecting to it.
@@ -975,6 +994,7 @@ mod tests {
 					peer(":1.2", Some("org.example.Leaving"), &conn),
 					peer(":1.3", Some("org.example.Staying"), &conn),
 				])),
+				..Peers::default()
 			};
 
 			peers.remove_well_known(
@@ -1108,6 +1128,24 @@ mod tests {
 			assert!(first.is_some() && second.is_some());
 			assert_eq!(peers.peers.lock().unwrap().len(), 1);
 			let _p2p_connections = p2p_server.join().unwrap();
+		});
+	}
+
+	#[test]
+	fn name_without_p2p_is_asked_once() {
+		tokio_test::block_on(async {
+			let address = a11y_bus_address().await;
+			let bus = Builder::address(address.clone()).build().await.unwrap();
+			// A connection without an object server never answers a method call.
+			let silent = Builder::address(address).build().await.unwrap();
+			let name = BusName::from(silent.unique_name().unwrap().clone());
+			let peers = Peers::default();
+
+			assert!(peers.connect(&name, &bus).await.is_none());
+			let second_lookup = std::time::Instant::now();
+			assert!(peers.connect(&name, &bus).await.is_none());
+
+			assert!(second_lookup.elapsed() < PEER_TIMEOUT);
 		});
 	}
 
