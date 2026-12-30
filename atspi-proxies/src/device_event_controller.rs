@@ -164,12 +164,47 @@ pub trait DeviceEventController {
 	) -> zbus::Result<bool>;
 
 	/// `RegisterKeystrokeListener` method
+	///
+	/// `types` is a mask with bit `1 << EventType` set for each event type to listen for.
+	/// `0` selects all event types.
 	fn register_keystroke_listener(
 		&self,
 		listener: &zbus::ObjectPath<'_>,
 		keys: &[KeyDefinition<'_>],
 		mask: u32,
-		type_: &[EventType],
+		types: u32,
 		mode: &EventListenerMode,
 	) -> zbus::Result<bool>;
+}
+
+#[cfg(test)]
+#[allow(deprecated)]
+mod tests {
+	use super::*;
+	use atspi_connection::AccessibilityConnection;
+	use zbus::ObjectPath;
+
+	#[tokio::test]
+	async fn registry_accepts_keystroke_listener() {
+		let atspi = AccessibilityConnection::new().await.unwrap();
+		let controller = DeviceEventControllerProxy::new(atspi.connection()).await.unwrap();
+		let listener = ObjectPath::from_static_str_unchecked("/org/a11y/atspi/test/listener");
+		let mode = EventListenerMode { synchronous: false, preemptive: false, global: false };
+
+		let result = controller
+			.register_keystroke_listener(
+				&listener,
+				&[],
+				0,
+				1 << EventType::KeyPressed as u32 | 1 << EventType::KeyReleased as u32,
+				&mode,
+			)
+			.await;
+		assert!(result.is_ok(), "the registry refused the listener: {result:?}");
+
+		controller
+			.deregister_keystroke_listener(&listener, &[], 0, EventType::KeyPressed)
+			.await
+			.unwrap();
+	}
 }
