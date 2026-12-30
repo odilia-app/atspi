@@ -92,7 +92,7 @@ impl_member_interface_registry_string_and_match_rule_for_event!(
 	CharWidthChangedEvent,
 	"CharwidthChanged",
 	"org.a11y.atspi.Event.Terminal",
-	"terminal:char-width-changed",
+	"terminal:charwidth-changed",
 	"type='signal',interface='org.a11y.atspi.Event.Terminal',member='CharwidthChanged'"
 );
 

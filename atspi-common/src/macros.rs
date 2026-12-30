@@ -849,6 +849,35 @@ macro_rules! event_test_cases {
 				);
 			}
 
+			#[test]
+			fn registry_string_selects_own_signal() {
+				let event = <$ufet>::default();
+				let Some(class) = event.interface().strip_prefix("org.a11y.atspi.Event.") else {
+					// The registry only filters `Event` interfaces.
+					return;
+				};
+				// The registry and the toolkits turn "text-changed" into "TextChanged".
+				let registered: Vec<String> = event
+					.registry_string()
+					.split(':')
+					.map(|part| {
+						part.split('-')
+							.map(|word| {
+								let (first, rest) = word.split_at(word.len().min(1));
+								first.to_ascii_uppercase() + rest
+							})
+							.collect()
+					})
+					.collect();
+				assert_eq!(registered[0], class);
+				// An empty member selects every signal of the class.
+				if !registered[1].is_empty() {
+					let mut member = event.member().to_string();
+					member[..1].make_ascii_uppercase();
+					assert_eq!(registered[1], member);
+				}
+			}
+
 			zbus_message_test_case!($ufet, $qt);
       event_has_matching_xml_definition!($ufet);
 			generic_event_test_case!($ufet);
