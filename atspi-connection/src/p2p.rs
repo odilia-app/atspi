@@ -592,6 +592,12 @@ impl Peers {
 		let new = args.new_owner().clone();
 		let old = args.old_owner().clone();
 
+		// Whoever owns the name now may offer a P2P connection.
+		self.without_p2p
+			.lock()
+			.expect("lock already held by current thread")
+			.remove(&name.to_owned());
+
 		let Some(action) = PeerAction::new(&name, old.as_ref(), new.as_ref()) else {
 			debug!("Ignoring `NameOwnerChanged` for {name}: unknown owners ({old:?}, {new:?}).");
 			return;
@@ -1146,6 +1152,37 @@ mod tests {
 			assert!(peers.connect(&name, &bus).await.is_none());
 
 			assert!(second_lookup.elapsed() < PEER_TIMEOUT);
+		});
+	}
+
+	/// A `NameOwnerChanged` signal, where an empty owner stands for no owner.
+	fn name_owner_changed(
+		name: &str,
+		old_owner: &str,
+		new_owner: &str,
+	) -> zbus::fdo::NameOwnerChanged {
+		let signal = zbus::Message::signal(
+			"/org/freedesktop/DBus",
+			"org.freedesktop.DBus",
+			"NameOwnerChanged",
+		)
+		.build(&(name, old_owner, new_owner))
+		.unwrap();
+		zbus::fdo::NameOwnerChanged::from_message(signal).unwrap()
+	}
+
+	#[test]
+	fn owner_change_forgets_name_without_p2p() {
+		tokio_test::block_on(async {
+			let conn = in_memory_connection().await;
+			let peers = Peers::default();
+			let name = BusName::from(unique(":1.1"));
+			peers.without_p2p.lock().unwrap().insert(name);
+
+			let signal = name_owner_changed(":1.1", ":1.1", "");
+			peers.update_peer_list(&signal, &conn).await;
+
+			assert!(peers.without_p2p.lock().unwrap().is_empty());
 		});
 	}
 
