@@ -88,6 +88,10 @@ use crate::CoordType;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Image` interface.
+///
+/// Implemented by objects which show an image. It provides the description, locale,
+/// position and size of the image.
 #[zbus::proxy(interface = "org.a11y.atspi.Image", assume_defaults = false)]
 pub trait Image {
 	/// `GetImageExtents` method

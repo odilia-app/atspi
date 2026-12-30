@@ -117,6 +117,9 @@ use crate::common::{CacheItem, LegacyCacheItem};
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Cache` interface.
+///
+/// Lets clients fetch many accessible objects of an application at once, to keep a local cache.
 #[zbus::proxy(
 	interface = "org.a11y.atspi.Cache",
 	default_path = "/org/a11y/atspi/cache",

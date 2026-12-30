@@ -128,6 +128,10 @@ use atspi_common::object_ref::ObjectRefOwned;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Hyperlink` interface.
+///
+/// Represents a link in a [`Hypertext`](crate::hypertext) container. It provides the URI,
+/// the anchors and the position of the link in the text.
 #[zbus::proxy(interface = "org.a11y.atspi.Hyperlink", assume_defaults = false)]
 pub trait Hyperlink {
 	/// `GetObject` method

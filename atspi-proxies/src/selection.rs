@@ -90,6 +90,10 @@ use atspi_common::object_ref::ObjectRefOwned;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Selection` interface.
+///
+/// Implemented by containers whose children can be selected, such as list boxes and tab lists.
+/// It provides methods to query and change the selection.
 #[zbus::proxy(interface = "org.a11y.atspi.Selection", assume_defaults = false)]
 pub trait Selection {
 	/// `ClearSelection` method

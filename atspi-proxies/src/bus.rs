@@ -97,6 +97,9 @@
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.Status` interface.
+///
+/// Provides the accessibility status of the user's session.
 #[zbus::proxy(
 	interface = "org.a11y.Status",
 	default_service = "org.a11y.Bus",
@@ -107,17 +110,22 @@ pub trait Status {
 	/// `IsEnabled` property
 	#[zbus(property)]
 	fn is_enabled(&self) -> zbus::Result<bool>;
+	/// Set the `IsEnabled` property
 	#[zbus(property)]
 	fn set_is_enabled(&self, value: bool) -> zbus::Result<()>;
 
 	/// `ScreenReaderEnabled` property
 	#[zbus(property)]
 	fn screen_reader_enabled(&self) -> zbus::Result<bool>;
+	/// Set the `ScreenReaderEnabled` property
 	#[zbus(property)]
 	fn set_screen_reader_enabled(&self, value: bool) -> zbus::Result<()>;
 }
 
 // See note on `assume_defaults` on `org.a11y.Status`
+/// A handle for a remote object implementing the `org.a11y.Bus` interface.
+///
+/// Provides the address of the accessibility bus.
 #[zbus::proxy(
 	interface = "org.a11y.Bus",
 	default_service = "org.a11y.Bus",

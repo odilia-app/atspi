@@ -63,6 +63,10 @@ use atspi_common::object_ref::ObjectRefOwned;
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Socket` interface.
+///
+/// Used by applications to register with the registry, and to embed the accessible tree of
+/// one process in that of another.
 #[zbus::proxy(
 	interface = "org.a11y.atspi.Socket",
 	default_path = "/org/a11y/atspi/accessible/root",

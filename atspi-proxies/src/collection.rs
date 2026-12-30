@@ -128,6 +128,10 @@ use crate::common::{ObjectMatchRule, ObjectRefOwned, SortOrder, TreeTraversalTyp
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Collection` interface.
+///
+/// Lets clients search the descendants of an object with an [`ObjectMatchRule`],
+/// instead of traversing the tree themselves.
 #[zbus::proxy(interface = "org.a11y.atspi.Collection", assume_defaults = false)]
 pub trait Collection {
 	/// The active descendant of the given object.

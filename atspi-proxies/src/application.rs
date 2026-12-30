@@ -113,6 +113,10 @@
 // The generated defaults don't make sense in AT-SPI2 / accessibility-bus context
 // see:
 // <https://docs.rs/crate/zbus_macros/5.11.0/source/src/proxy.rs#191-193>
+/// A handle for a remote object implementing the `org.a11y.atspi.Application` interface.
+///
+/// Implemented by the root object of each accessible application.
+/// It provides information about the application itself, such as its version and toolkit.
 #[zbus::proxy(
 	interface = "org.a11y.atspi.Application",
 	default_path = "/org/a11y/atspi/accessible/root",
