@@ -1072,6 +1072,27 @@ mod tests {
 		});
 	}
 
+	#[test]
+	fn silent_client_does_not_stall_connection() {
+		tokio_test::block_on(async {
+			let a11y = crate::AccessibilityConnection::new().await.unwrap();
+			let address = a11y_bus_address().await;
+			// A connection without an object server never answers a method call.
+			let _silent = Builder::address(address.clone()).build().await.unwrap();
+
+			// Each client that comes and goes sends two `NameOwnerChanged` signals.
+			// zbus stops reading from the bus once 64 of them wait for the listener.
+			for _ in 0..40 {
+				let client = Builder::address(address.clone()).build().await.unwrap();
+				client.close().await.unwrap();
+			}
+
+			with_timeout(a11y.dbus_proxy.get_id())
+				.await
+				.expect("the connection must still read replies");
+		});
+	}
+
 	/// A `NameOwnerChanged` signal, where an empty owner stands for no owner.
 	fn name_owner_changed(
 		name: &str,
