@@ -1031,6 +1031,63 @@ mod tests {
 		});
 	}
 
+	/// An application that offers a P2P connection at the address it holds.
+	struct Application(String);
+
+	#[zbus::interface(name = "org.a11y.atspi.Application")]
+	impl Application {
+		fn get_application_bus_address(&self) -> &str {
+			&self.0
+		}
+	}
+
+	/// Joins the accessibility bus as an application that offers a P2P connection.
+	///
+	/// Returns its bus connection, and the thread that accepts the given number of
+	/// P2P connections.
+	async fn p2p_application(
+		bus_address: Address,
+		p2p_connections: usize,
+	) -> (zbus::Connection, std::thread::JoinHandle<Vec<zbus::Connection>>) {
+		let path = std::env::temp_dir().join(format!("atspi-test-{}", Guid::generate()));
+		let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+		let application = Builder::address(bus_address)
+			.serve_at(ACCESSIBLE_ROOT_PATH, Application(format!("unix:path={}", path.display())))
+			.build()
+			.await
+			.unwrap();
+
+		let p2p_server = std::thread::spawn(move || {
+			let accept = |stream: std::io::Result<_>| {
+				let server = Builder::unix_stream(stream.unwrap()).server(Guid::generate()).p2p();
+				zruntime::block_on(server.build()).unwrap()
+			};
+			let connections = listener.incoming().take(p2p_connections).map(accept).collect();
+			std::fs::remove_file(path).unwrap();
+			connections
+		});
+		(application, p2p_server)
+	}
+
+	#[test]
+	fn first_lookup_connects_to_peer() {
+		tokio_test::block_on(async {
+			let bus_address = a11y_bus_address().await;
+			let (application, p2p_server) = p2p_application(bus_address.clone(), 1).await;
+			let name = application.unique_name().unwrap().clone();
+			let bus = Builder::address(bus_address).build().await.unwrap();
+			let peers = Peers { peers: Arc::default() };
+
+			let connection = peers.connection_or_connect(&BusName::from(name.clone()), &bus).await;
+
+			assert!(connection.is_some());
+			let peers = peers.peers.lock().unwrap();
+			assert_eq!(peers.len(), 1);
+			assert_eq!(peers[0].unique_name(), &name);
+			let _p2p_connections = p2p_server.join().unwrap();
+		});
+	}
+
 	fn unique(name: &'static str) -> UniqueName<'static> {
 		UniqueName::from_static_str_unchecked(name)
 	}

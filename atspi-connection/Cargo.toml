@@ -32,3 +32,4 @@ zruntime       = { version = "0.3.1", default-features = false, features = ["run
 [dev-dependencies]
 enumflags2.workspace = true
 tokio-test           = "0.4.2"
+zbus                 = { workspace = true, features = ["service"] }
