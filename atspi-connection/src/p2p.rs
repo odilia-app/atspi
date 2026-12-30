@@ -315,7 +315,7 @@ impl BusNameExt for BusName<'_> {
 	}
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Peers {
 	peers: Arc<Mutex<Vec<Peer>>>,
 }
@@ -1080,7 +1080,7 @@ mod tests {
 			let (application, p2p_server) = p2p_application(bus_address.clone(), 1).await;
 			let name = application.unique_name().unwrap().clone();
 			let bus = Builder::address(bus_address).build().await.unwrap();
-			let peers = Peers { peers: Arc::default() };
+			let peers = Peers::default();
 
 			let connection = peers.connection_or_connect(&BusName::from(name.clone()), &bus).await;
 
@@ -1099,7 +1099,7 @@ mod tests {
 			let (application, p2p_server) = p2p_application(bus_address.clone(), 2).await;
 			let name = BusName::from(application.unique_name().unwrap().clone());
 			let bus = Builder::address(bus_address).build().await.unwrap();
-			let peers = Peers { peers: Arc::default() };
+			let peers = Peers::default();
 
 			let (first, second) =
 				futures_lite::future::zip(peers.connect(&name, &bus), peers.connect(&name, &bus))
