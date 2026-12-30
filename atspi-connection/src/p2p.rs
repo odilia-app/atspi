@@ -949,6 +949,7 @@ mod tests {
 			let address: Address = bus.get_address().await.unwrap().parse().unwrap();
 			let a11y = AccessibilityConnection::from_address(address.clone()).await.unwrap();
 
+			let mut departed = None;
 			// The listener starts in the background and may miss the first departures.
 			for _ in 0..10 {
 				let application = Builder::address(address.clone()).build().await.unwrap();
@@ -964,15 +965,17 @@ mod tests {
 				application.close().await.unwrap();
 
 				let deadline = Instant::now() + Duration::from_millis(500);
-				while Instant::now() < deadline {
-					if a11y.peers.get_peer(&name).is_none() {
-						return;
-					}
+				while a11y.peers.get_peer(&name).is_some() && Instant::now() < deadline {
 					// Each round trip gives the listener a chance to run.
 					a11y.dbus_proxy.get_id().await.unwrap();
 				}
+
+				departed = a11y.peers.get_peer(&name).map(|peer| peer.unique_name().to_string());
+				if departed.is_none() {
+					break;
+				}
 			}
-			panic!("departed applications are still in the list of peers");
+			assert_eq!(departed, None, "a departed application is still in the list of peers");
 		});
 	}
 
