@@ -139,7 +139,8 @@ impl Peer {
 			}
 		};
 
-		let p2p_connection = Builder::address(socket_address.clone()).p2p().build().await?;
+		let p2p_connection =
+			with_timeout(Builder::address(socket_address.clone()).p2p().build()).await?;
 
 		Ok(Peer { unique_name, well_known_name, socket_address, p2p_connection })
 	}
@@ -975,6 +976,26 @@ mod tests {
 
 			let Err(AtspiError::IO(err)) = Peer::try_from_bus_name(name, &bus).await else {
 				panic!("a silent application must not become a peer");
+			};
+			assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+		});
+	}
+
+	#[test]
+	fn silent_socket_times_out() {
+		tokio_test::block_on(async {
+			let bus = Builder::address(a11y_bus_address().await).build().await.unwrap();
+			let name = BusName::from(bus.unique_name().unwrap().clone());
+			let path = std::env::temp_dir().join(format!("atspi-silent-{}", std::process::id()));
+			// Takes connections into its backlog and never answers the handshake.
+			let _listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+			let address = format!("unix:path={}", path.display());
+
+			let peer = Peer::try_new(name, address.as_str(), &bus).await;
+			std::fs::remove_file(&path).unwrap();
+
+			let Err(AtspiError::IO(err)) = peer else {
+				panic!("a silent socket must not become a peer");
 			};
 			assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
 		});
