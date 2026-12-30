@@ -475,7 +475,7 @@ impl Peers {
 	/// This task listens for `NameOwnerChanged` signals and updates the list of peers accordingly.
 	///
 	/// # Note
-	/// This function is called internally by `AccessibilityConnection::new()`.
+	/// This function is called internally by `AccessibilityConnection::from_address()`.
 	pub(crate) fn spawn_peer_listener_task(&self, conn: &zbus::Connection) {
 		let listener = Self::listener_task(self.clone(), conn.clone());
 
@@ -987,6 +987,30 @@ mod tests {
 			with_timeout(a11y.dbus_proxy.get_id())
 				.await
 				.expect("the connection must still read replies");
+		});
+	}
+
+	#[test]
+	fn from_address_listens_for_owner_changes() {
+		tokio_test::block_on(async {
+			let address = a11y_bus_address().await;
+			let a11y = crate::AccessibilityConnection::from_address(address.clone())
+				.await
+				.unwrap();
+			let client = Builder::address(address).build().await.unwrap();
+			let name = BusName::from(client.unique_name().unwrap().clone());
+			a11y.peers.without_p2p.lock().unwrap().insert(name);
+
+			client.close().await.unwrap();
+
+			let runtime = zruntime::SharedRuntime::current().unwrap();
+			for _ in 0..100 {
+				if a11y.peers.without_p2p.lock().unwrap().is_empty() {
+					return;
+				}
+				runtime.sleep(Duration::from_millis(10)).await;
+			}
+			panic!("the name that left the bus was not forgotten");
 		});
 	}
 
