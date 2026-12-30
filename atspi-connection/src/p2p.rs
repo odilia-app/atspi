@@ -25,7 +25,11 @@ use atspi_proxies::{
 	registry::RegistryProxy,
 };
 use futures_lite::stream::StreamExt;
-use std::sync::{Arc, Mutex};
+use std::{
+	future::Future,
+	sync::{Arc, Mutex},
+	time::Duration,
+};
 use zbus::{
 	conn::Builder,
 	fdo::DBusProxy,
@@ -61,6 +65,22 @@ use std::eprintln as warn_or_eprintln;
 use tracing::warn as warn_or_eprintln;
 
 use crate::AtspiResult;
+
+/// How long an application may take to answer while a [`Peer`] is being created.
+const PEER_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// Awaits `future`, or fails with a timed-out [`AtspiError::IO`] once [`PEER_TIMEOUT`] has passed.
+async fn with_timeout<T, E>(future: impl Future<Output = Result<T, E>>) -> AtspiResult<T>
+where
+	AtspiError: From<E>,
+{
+	let runtime = zruntime::SharedRuntime::current()?;
+	let output = runtime
+		.timeout(PEER_TIMEOUT, future)
+		.await
+		.map_err(std::io::Error::from)?;
+	Ok(output?)
+}
 
 /// Represents a peer with the name, path and connection for the P2P peer.
 #[derive(Clone, Debug)]
@@ -202,7 +222,7 @@ impl Peer {
 			.build()
 			.await?;
 
-		let socket_path = application_proxy.get_application_bus_address().await?;
+		let socket_path = with_timeout(application_proxy.get_application_bus_address()).await?;
 		Self::try_new(bus_name, socket_path.as_str(), conn).await
 	}
 
@@ -935,6 +955,28 @@ mod tests {
 				.map(|peer| peer.unique_name().to_string())
 				.collect();
 			assert_eq!(remaining, [":1.1", ":1.3"]);
+		});
+	}
+
+	async fn a11y_bus_address() -> Address {
+		let session = zbus::Connection::session().await.unwrap();
+		let bus_proxy = atspi_proxies::bus::BusProxy::new(&session).await.unwrap();
+		bus_proxy.get_address().await.unwrap().parse().unwrap()
+	}
+
+	#[test]
+	fn silent_application_times_out() {
+		tokio_test::block_on(async {
+			let address = a11y_bus_address().await;
+			let bus = Builder::address(address.clone()).build().await.unwrap();
+			// A connection without an object server never answers a method call.
+			let silent = Builder::address(address).build().await.unwrap();
+			let name = BusName::from(silent.unique_name().unwrap().clone());
+
+			let Err(AtspiError::IO(err)) = Peer::try_from_bus_name(name, &bus).await else {
+				panic!("a silent application must not become a peer");
+			};
+			assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
 		});
 	}
 
